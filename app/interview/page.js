@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import CountUp from "@/components/CountUp";
+import TopBar from "@/components/TopBar";
 import {
   ACCESS_KEY,
   CIRCUMFERENCE,
@@ -523,13 +523,14 @@ export default function InterviewPage() {
   if (access !== "open") {
     return (
       <main className="page">
+        <TopBar mode="interview" />
         <header className="header">
-          <div className="header-top">
-            <h1 translate="no">Mock Interview</h1>
-            <Link href="/" className="btn small">
-              Single question
-            </Link>
+          <div className="benefit-pill" aria-hidden="true">
+            <span className="benefit-item"><span className="benefit-dot" />5 questions</span>
+            <span className="benefit-item"><span className="benefit-dot" />Spoken answers</span>
+            <span className="benefit-item"><span className="benefit-dot" />End result</span>
           </div>
+          <h1 translate="no">Mock <span>Interview.</span></h1>
           <p>Enter a topic, answer 5 questions out loud, and get an overall interview score with feedback.</p>
         </header>
 
@@ -580,26 +581,27 @@ export default function InterviewPage() {
         {status}
       </p>
 
+      <TopBar
+        mode="interview"
+        codeRequired={codeRequired}
+        onSignOut={signOut}
+        signOutDisabled={recording || loading || starting}
+      />
+
       <header className="header">
-        <div className="header-top">
-          <h1 translate="no">Mock Interview</h1>
-          <div className="row">
-            <Link href="/" className="btn small">
-              Single question
-            </Link>
-            {codeRequired && (
-              <button className="btn small" onClick={signOut} disabled={recording || loading || starting}>
-                Sign out
-              </button>
-            )}
-          </div>
+        <div className="benefit-pill" aria-hidden="true">
+          <span className="benefit-item"><span className="benefit-dot" />5 questions</span>
+          <span className="benefit-item"><span className="benefit-dot" />Spoken answers</span>
+          <span className="benefit-item"><span className="benefit-dot" />End result</span>
         </div>
+        <h1 translate="no">Mock <span>Interview.</span></h1>
         <p>Enter a topic, answer 5 questions out loud, and get an overall interview score with detailed feedback.</p>
       </header>
 
       {phase === "setup" && (
         <>
-          <section className="card" aria-labelledby="t-title">
+          <section className="card hero-glow" aria-labelledby="t-title">
+            <p className="section-label">Step 01 · Topic</p>
             <h2 id="t-title">
               <label htmlFor="topic">Choose your interview topic</label>
             </h2>
@@ -804,11 +806,6 @@ export default function InterviewPage() {
                 <p className="meta">Up to 2 minutes per answer.</p>
               </div>
             )}
-
-            <p className="meta" style={{ marginTop: 16 }}>
-              Your audio is sent to NVIDIA’s API to transcribe and score it, under NVIDIA’s terms. This app doesn’t save
-              the audio; interview results stay in this browser.
-            </p>
           </section>
 
           {error && (
@@ -945,7 +942,7 @@ export default function InterviewPage() {
                         <strong>Q{idx + 1}.</strong> {item.question}
                       </span>
                       <span className="breakdown-chevron" aria-hidden="true">
-                        {isOpen ? "Hide" : "Details"}
+                        {isOpen ? "−" : "+"}
                       </span>
                     </button>
 

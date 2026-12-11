@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import CountUp from "@/components/CountUp";
+import TopBar from "@/components/TopBar";
 
 const MAX_SECONDS = 120;
 const RADIUS = 52;
@@ -325,10 +325,16 @@ export default function Home() {
   if (access !== "open") {
     return (
       <main className="page">
-      <header className="header">
-        <h1 translate="no">Practice Room</h1>
-        <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
-      </header>
+        <TopBar mode="single" />
+        <header className="header">
+          <div className="benefit-pill" aria-hidden="true">
+            <span className="benefit-item"><span className="benefit-dot" />Free</span>
+            <span className="benefit-item"><span className="benefit-dot" />No login</span>
+            <span className="benefit-item"><span className="benefit-dot" />Honest AI feedback</span>
+          </div>
+          <h1 translate="no">Practice <span>Room.</span></h1>
+          <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
+        </header>
 
         {access === "locked" && (
           <section className="card" aria-labelledby="c-title">
@@ -353,20 +359,20 @@ export default function Home() {
     <main className="page">
       <p className="sr-only" role="status" aria-live="polite">{status}</p>
 
+      <TopBar mode="single" codeRequired={codeRequired} onSignOut={signOut} signOutDisabled={recording || loading} />
+
       <header className="header">
-        <div className="header-top">
-          <h1 translate="no">Practice Room</h1>
-          <div className="row">
-            <Link href="/interview" className="btn small">Mock interview</Link>
-            {codeRequired && (
-              <button className="btn small" onClick={signOut} disabled={recording || loading}>Sign out</button>
-            )}
-          </div>
+        <div className="benefit-pill" aria-hidden="true">
+          <span className="benefit-item"><span className="benefit-dot" />Free</span>
+          <span className="benefit-item"><span className="benefit-dot" />No login</span>
+          <span className="benefit-item"><span className="benefit-dot" />Honest AI feedback</span>
         </div>
+        <h1 translate="no">Practice <span>Room.</span></h1>
         <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
       </header>
 
-      <section className="card" aria-labelledby="g-title">
+      <section className="card hero-glow" aria-labelledby="g-title">
+        <p className="section-label">Step 01 · Topic</p>
         <h2 id="g-title"><label htmlFor="goal">What are you preparing for?</label></h2>
         <p className="hint" id="g-hint">This gives the AI context for the questions it suggests and how it scores you.</p>
         <form className="goal-row" onSubmit={(e) => { e.preventDefault(); suggest(); }}>
@@ -461,10 +467,6 @@ export default function Home() {
             <p className="meta">{hasQuestion ? "Up to 2 minutes. It stops on its own." : "Pick or type a question first."}</p>
           </div>
         )}
-
-        <p className="meta" style={{ marginTop: 16 }}>
-          Your audio is sent to NVIDIA’s API to transcribe and score it, under NVIDIA’s terms. This app doesn’t save the audio; past results stay in this browser.
-        </p>
       </section>
 
       {error && <p className="alert" role="alert">{error}</p>}
