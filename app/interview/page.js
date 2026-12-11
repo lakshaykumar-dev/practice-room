@@ -91,7 +91,12 @@ export default function InterviewPage() {
   }, []);
 
   useEffect(() => {
-    if (access !== "open" || phase !== "setup" || !matchMedia("(pointer: fine)").matches) return;
+    if (!matchMedia("(pointer: fine)").matches) return;
+    if (access === "locked") {
+      document.getElementById("code")?.focus({ preventScroll: true });
+      return;
+    }
+    if (access !== "open" || phase !== "setup") return;
     document.getElementById("topic")?.focus({ preventScroll: true });
   }, [access, phase]);
 
@@ -522,7 +527,7 @@ export default function InterviewPage() {
 
   if (access !== "open") {
     return (
-      <main className="page">
+      <main id="main-content" tabIndex={-1} className="page">
         <TopBar mode="interview" />
         <header className="header">
           <div className="benefit-pill" aria-hidden="true">
@@ -554,14 +559,13 @@ export default function InterviewPage() {
                 aria-invalid={!!codeError}
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
-                autoFocus
               />
               <button className="btn primary" type="submit" disabled={!codeInput.trim() || checkingCode}>
                 {checkingCode ? "Checking…" : "Continue"}
               </button>
             </form>
             {codeError && (
-              <p className="status warn" id="c-error" role="alert" style={{ marginTop: 10 }}>
+              <p className="status warn status-spaced" id="c-error" role="alert">
                 {codeError}
               </p>
             )}
@@ -576,7 +580,7 @@ export default function InterviewPage() {
     interviewResult && !Number.isInteger(interviewResult.averageScore) ? 1 : 0;
 
   return (
-    <main className="page">
+    <main id="main-content" tabIndex={-1} className="page">
       <p className="sr-only" role="status" aria-live="polite">
         {status}
       </p>
@@ -600,8 +604,7 @@ export default function InterviewPage() {
 
       {phase === "setup" && (
         <>
-          <section className="card hero-glow" aria-labelledby="t-title">
-            <p className="section-label">Step 01 · Topic</p>
+          <section className="card" aria-labelledby="t-title">
             <h2 id="t-title">
               <label htmlFor="topic">Choose your interview topic</label>
             </h2>
@@ -648,7 +651,7 @@ export default function InterviewPage() {
               </div>
             )}
             {startError && (
-              <p className="status warn" role="alert" style={{ marginTop: 12 }}>
+              <p className="status warn status-spaced" role="alert">
                 {startError}
               </p>
             )}
@@ -665,7 +668,7 @@ export default function InterviewPage() {
             <section className="card" aria-labelledby="ih-title">
               <div className="history-head">
                 <h2 id="ih-title">Past interviews</h2>
-                <button className="btn small" onClick={clearHistory}>
+                <button type="button" className="btn small" onClick={clearHistory}>
                   Clear history
                 </button>
               </div>
@@ -673,6 +676,7 @@ export default function InterviewPage() {
                 {history.map((item) => (
                   <li key={item.id}>
                     <button
+                      type="button"
                       onClick={() => openPastInterview(item)}
                       aria-label={`${item.goal}, scored ${item.averageScore} out of 10, ${shortDate(item.id)}`}
                     >
@@ -704,7 +708,7 @@ export default function InterviewPage() {
                 </p>
                 <p className="meta">{topic}</p>
               </div>
-              <button className="btn small" onClick={endInterview} disabled={loading}>
+              <button type="button" className="btn small" onClick={endInterview} disabled={loading}>
                 End interview
               </button>
             </div>
@@ -723,7 +727,7 @@ export default function InterviewPage() {
             <h2 id="iq-title" className="interview-question">
               {currentQuestion}
             </h2>
-            <p className="hint" style={{ marginBottom: 0 }}>
+            <p className="hint tight">
               Answer out loud as you would in a real interview. Your score and feedback appear once all {questions.length}{" "}
               questions are finished.
             </p>
@@ -774,7 +778,7 @@ export default function InterviewPage() {
                         </p>
                       )}
                       <div className="row">
-                        <button ref={stopBtn} className="btn primary" onClick={stopRecording}>
+                        <button type="button" ref={stopBtn} className="btn primary" onClick={stopRecording}>
                           {Icon.stop}Stop recording
                         </button>
                       </div>
@@ -783,11 +787,11 @@ export default function InterviewPage() {
                     <>
                       <audio controls src={audio.url} aria-label="Play back your answer" />
                       <div className="row">
-                        <button ref={submitBtn} className="btn primary" onClick={submitAnswer} disabled={loading}>
+                        <button type="button" ref={submitBtn} className="btn primary" onClick={submitAnswer} disabled={loading}>
                           {Icon.send}
                           {isLastQuestion ? "Submit & View results" : "Submit & Next question"}
                         </button>
-                        <button className="btn" onClick={startRecording} disabled={loading}>
+                        <button type="button" className="btn" onClick={startRecording} disabled={loading}>
                           {Icon.redo}Record again
                         </button>
                       </div>
@@ -797,10 +801,10 @@ export default function InterviewPage() {
               </div>
             ) : (
               <div className="row">
-                <button ref={startBtn} className="btn primary" onClick={startRecording} disabled={loading}>
+                <button type="button" ref={startBtn} className="btn primary" onClick={startRecording} disabled={loading}>
                   {Icon.mic}Start recording
                 </button>
-                <button className="btn" onClick={skipQuestion} disabled={loading}>
+                <button type="button" className="btn" onClick={skipQuestion} disabled={loading}>
                   {isLastQuestion ? "Skip & View results" : "Skip question"}
                 </button>
                 <p className="meta">Up to 2 minutes per answer.</p>
@@ -818,7 +822,7 @@ export default function InterviewPage() {
             <section className="card loading" aria-busy="true">
               <div className="spinner" aria-hidden="true" />
               <p>{loadingText || "Processing your answer…"}</p>
-              <button className="btn small" onClick={() => abort.current?.abort()}>
+              <button type="button" className="btn small" onClick={() => abort.current?.abort()}>
                 Cancel
               </button>
             </section>
@@ -889,10 +893,10 @@ export default function InterviewPage() {
             )}
 
             <div className="section row">
-              <button className="btn primary" onClick={resetToSetup} disabled={starting}>
+              <button type="button" className="btn primary" onClick={resetToSetup} disabled={starting}>
                 New topic
               </button>
-              <button className="btn" onClick={() => startInterview(interviewResult.goal)} disabled={starting}>
+              <button type="button" className="btn" onClick={() => startInterview(interviewResult.goal)} disabled={starting}>
                 {Icon.redo}
                 {starting ? "Starting…" : "Interview again"}
               </button>
@@ -915,7 +919,7 @@ export default function InterviewPage() {
           <section className="card" aria-labelledby="ib-title">
             <div className="history-head">
               <h2 id="ib-title">Question breakdown</h2>
-              <button className="btn small" onClick={toggleAllItems}>
+              <button type="button" className="btn small" onClick={toggleAllItems}>
                 {allOpen ? "Collapse all" : "Expand all"}
               </button>
             </div>

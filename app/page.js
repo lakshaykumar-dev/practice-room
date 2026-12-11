@@ -119,7 +119,12 @@ export default function Home() {
 
   // Put the cursor in the first empty field on desktop only; on phones it would pop the keyboard.
   useEffect(() => {
-    if (access !== "open" || !matchMedia("(pointer: fine)").matches) return;
+    if (!matchMedia("(pointer: fine)").matches) return;
+    if (access === "locked") {
+      document.getElementById("code")?.focus({ preventScroll: true });
+      return;
+    }
+    if (access !== "open") return;
     const g = document.getElementById("goal");
     (g && !g.value ? g : document.getElementById("q"))?.focus({ preventScroll: true });
   }, [access]);
@@ -324,7 +329,7 @@ export default function Home() {
 
   if (access !== "open") {
     return (
-      <main className="page">
+      <main id="main-content" tabIndex={-1} className="page">
         <TopBar mode="single" />
         <header className="header">
           <div className="benefit-pill" aria-hidden="true">
@@ -343,12 +348,12 @@ export default function Home() {
             <form className="goal-row" onSubmit={saveCode}>
               <input id="code" name="access-code" type="password" autoComplete="off" spellCheck={false}
                 aria-describedby={codeError ? "c-error" : "c-hint"} aria-invalid={!!codeError}
-                value={codeInput} onChange={(e) => setCodeInput(e.target.value)} autoFocus />
+                value={codeInput} onChange={(e) => setCodeInput(e.target.value)} />
               <button className="btn primary" type="submit" disabled={!codeInput.trim() || checkingCode}>
                 {checkingCode ? "Checking…" : "Continue"}
               </button>
             </form>
-            {codeError && <p className="status warn" id="c-error" role="alert" style={{ marginTop: 10 }}>{codeError}</p>}
+            {codeError && <p className="status warn status-spaced" id="c-error" role="alert">{codeError}</p>}
           </section>
         )}
       </main>
@@ -356,7 +361,7 @@ export default function Home() {
   }
 
   return (
-    <main className="page">
+    <main id="main-content" tabIndex={-1} className="page">
       <p className="sr-only" role="status" aria-live="polite">{status}</p>
 
       <TopBar mode="single" codeRequired={codeRequired} onSignOut={signOut} signOutDisabled={recording || loading} />
@@ -371,8 +376,7 @@ export default function Home() {
         <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
       </header>
 
-      <section className="card hero-glow" aria-labelledby="g-title">
-        <p className="section-label">Step 01 · Topic</p>
+      <section className="card" aria-labelledby="g-title">
         <h2 id="g-title"><label htmlFor="goal">What are you preparing for?</label></h2>
         <p className="hint" id="g-hint">This gives the AI context for the questions it suggests and how it scores you.</p>
         <form className="goal-row" onSubmit={(e) => { e.preventDefault(); suggest(); }}>
@@ -399,7 +403,7 @@ export default function Home() {
             <ul className="suggestions">
               {suggestions.map((q) => (
                 <li key={q}>
-                  <button aria-pressed={question === q} onClick={() => pickQuestion(q)} disabled={locked}>{q}</button>
+                  <button type="button" aria-pressed={question === q} onClick={() => pickQuestion(q)} disabled={locked}>{q}</button>
                 </li>
               ))}
             </ul>
@@ -415,7 +419,7 @@ export default function Home() {
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="e.g. Explain the difference between a class and an object…" />
         {audio && !loading && (
-          <button className="link-btn" onClick={() => { setAudio(null); setStatus("Recording discarded."); }}>
+          <button type="button" className="link-btn" onClick={() => { setAudio(null); setStatus("Recording discarded."); }}>
             Change question (discards this recording)
           </button>
         )}
@@ -445,17 +449,17 @@ export default function Home() {
                   <div className="meter" aria-hidden="true"><div ref={meter} /></div>
                   {quiet && <p className="status warn">We can’t hear anything. Check that the right microphone is selected and not muted.</p>}
                   <div className="row">
-                    <button ref={stopBtn} className="btn primary" onClick={stop}>{Icon.stop}Stop recording</button>
+                    <button type="button" ref={stopBtn} className="btn primary" onClick={stop}>{Icon.stop}Stop recording</button>
                   </div>
                 </>
               ) : (
                 <>
                   <audio controls src={audio.url} aria-label="Play back your answer" />
                   <div className="row">
-                    <button ref={submitBtn} className="btn primary" onClick={submit} disabled={loading}>
+                    <button type="button" ref={submitBtn} className="btn primary" onClick={submit} disabled={loading}>
                       {Icon.send}Submit for scoring
                     </button>
-                    <button className="btn" onClick={start} disabled={loading}>{Icon.redo}Record again</button>
+                    <button type="button" className="btn" onClick={start} disabled={loading}>{Icon.redo}Record again</button>
                   </div>
                 </>
               )}
@@ -463,7 +467,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="row">
-            <button ref={startBtn} className="btn primary" onClick={start} disabled={!hasQuestion}>{Icon.mic}Start recording</button>
+            <button type="button" ref={startBtn} className="btn primary" onClick={start} disabled={!hasQuestion}>{Icon.mic}Start recording</button>
             <p className="meta">{hasQuestion ? "Up to 2 minutes. It stops on its own." : "Pick or type a question first."}</p>
           </div>
         )}
@@ -475,7 +479,7 @@ export default function Home() {
         <section className="card loading" aria-busy="true">
           <div className="spinner" aria-hidden="true" />
           <p>Transcribing and scoring your answer…</p>
-          <button className="btn small" onClick={() => abort.current?.abort()}>Cancel</button>
+          <button type="button" className="btn small" onClick={() => abort.current?.abort()}>Cancel</button>
         </section>
       )}
 
@@ -525,8 +529,8 @@ export default function Home() {
 
           {!recording && !loading && (
             <div className="section row">
-              <button className="btn primary" onClick={start} disabled={!hasQuestion}>{Icon.redo}Record again</button>
-              <button className="btn" onClick={reset}>New question</button>
+              <button type="button" className="btn primary" onClick={start} disabled={!hasQuestion}>{Icon.redo}Record again</button>
+              <button type="button" className="btn" onClick={reset}>New question</button>
             </div>
           )}
         </section>
@@ -536,12 +540,12 @@ export default function Home() {
         <section className="card" aria-labelledby="h-title">
           <div className="history-head">
             <h2 id="h-title">Past attempts</h2>
-            <button className="btn small" onClick={clearHistory}>Clear history</button>
+            <button type="button" className="btn small" onClick={clearHistory}>Clear history</button>
           </div>
           <ul className="history">
             {history.map((a) => (
               <li key={a.id}>
-                <button onClick={() => openAttempt(a)} aria-label={`${a.question}, scored ${a.score} out of 10, ${shortDate(a.id)}`}>
+                <button type="button" onClick={() => openAttempt(a)} aria-label={`${a.question}, scored ${a.score} out of 10, ${shortDate(a.id)}`}>
                   <span className={`badge ${grade(a.score)[0]}`} aria-hidden="true">{a.score}</span>
                   <span className="history-q" aria-hidden="true">{a.question}</span>
                   <span className="history-date" aria-hidden="true">{shortDate(a.id)}</span>

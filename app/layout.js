@@ -26,6 +26,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${body.variable} ${display.variable}`}>
       <body>
+        <a href="#main-content" className="skip-link">Skip to main content</a>
         {children}
         <footer className="site-footer">
           <div className="footer-inner">

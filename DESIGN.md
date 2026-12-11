@@ -2,58 +2,109 @@
 name: Practice Room
 description: Practise interview answers out loud and get honest feedback.
 colors:
-  paper: "#f7f6f3"
-  card: "#ffffff"
-  ink: "#1c1b19"
-  ink-soft: "#3a3834"
-  graphite: "#5c5a55"
-  rule: "#e3e1db"
-  field-edge: "#8c8a83"
-  linen: "#f1f0ec"
-  disabled-bg: "#ecebe6"
-  disabled-ink: "#6b6962"
-  signal-red: "#b91c1c"
-  ochre: "#b45309"
-  pine: "#15803d"
+  obsidian: "#0a0a0b"
+  surface: "#151515"
+  surface-elevated: "#1c1c1f"
+  input-bg: "#0f0f11"
+  ink-white: "#ffffff"
+  muted-ash: "#9a9a9f"
+  body-light: "#e2e2e6"
+  crimson: "#e11d27"
+  coral: "#ff3b4e"
+  maroon: "#2a0b10"
+  scrollbar-thumb: "#3a1820"
+  alert-text: "#ffd5d8"
+  disabled-bg: "#222226"
+  disabled-ink: "#9a9a9f"
+  pine: "#4ade80"
+  ochre: "#fbbf24"
+  hairline: "rgba(255, 255, 255, 0.08)"
+  field-edge: "rgba(255, 255, 255, 0.14)"
+  hover-fill: "rgba(255, 255, 255, 0.06)"
+  pill-fill: "rgba(255, 255, 255, 0.03)"
+  track: "rgba(255, 255, 255, 0.1)"
+  focus-edge: "rgba(255, 59, 78, 0.65)"
+  hover-edge: "rgba(255, 59, 78, 0.55)"
+  alert-edge: "rgba(255, 59, 78, 0.45)"
+  alert-bg: "rgba(42, 11, 16, 0.5)"
+  maroon-tint: "rgba(42, 11, 16, 0.65)"
+  avatar-edge: "rgba(255, 59, 78, 0.35)"
+  chevron-edge: "rgba(255, 59, 78, 0.28)"
+  surface-tint: "rgba(255, 255, 255, 0.02)"
 typography:
   display:
-    fontFamily: "Literata, Georgia, serif"
-    fontSize: "2rem"
-    fontWeight: 600
-    lineHeight: 1.15
-    letterSpacing: "-0.01em"
-  title:
-    fontFamily: "Literata, Georgia, serif"
-    fontSize: "1.25rem"
-    fontWeight: 600
-    lineHeight: 1.3
-  score:
-    fontFamily: "Literata, Georgia, serif"
-    fontSize: "3.5rem"
-    fontWeight: 600
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "clamp(2.5rem, 6vw, 3.75rem)"
+    fontWeight: 800
     lineHeight: 1
+    letterSpacing: "-0.04em"
+  wordmark:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  wordmark-sm:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  title:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
+  interview-question:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "1.45rem"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
+  score:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "3.5rem"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.03em"
     fontFeature: "tnum"
   timer:
-    fontFamily: "Literata, Georgia, serif"
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
     fontSize: "1.5rem"
-    fontWeight: 600
+    fontWeight: 800
     lineHeight: 1.2
     fontFeature: "tnum"
+  lead:
+    fontFamily: "DM Sans, system-ui, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 400
+    lineHeight: 1.6
   body:
-    fontFamily: "Atkinson Hyperlegible Next, system-ui, sans-serif"
+    fontFamily: "DM Sans, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
   label:
-    fontFamily: "Atkinson Hyperlegible Next, system-ui, sans-serif"
+    fontFamily: "DM Sans, system-ui, sans-serif"
     fontSize: "0.875rem"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: 1.55
+  credit:
+    fontFamily: "DM Sans, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.5
 rounded:
   xs: "3px"
-  sm: "6px"
-  md: "8px"
-  lg: "12px"
+  sm: "8px"
+  md: "10px"
+  chip: "12px"
+  control: "14px"
+  field: "16px"
+  box: "18px"
+  card: "22px"
+  pill: "999px"
 spacing:
   xs: "6px"
   sm: "10px"
@@ -62,128 +113,117 @@ spacing:
   xl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.card}"
-    rounded: "{rounded.md}"
-    padding: "0 18px"
-    height: "44px"
+    backgroundColor: "{colors.crimson}"
+    textColor: "{colors.ink-white}"
+    rounded: "{rounded.control}"
+    padding: "0 20px"
+    height: "48px"
   button-primary-hover:
-    backgroundColor: "{colors.ink-soft}"
+    backgroundColor: "{colors.coral}"
+    textColor: "{colors.obsidian}"
   button-secondary:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "0 18px"
-    height: "44px"
+    backgroundColor: "{colors.pill-fill}"
+    textColor: "{colors.ink-white}"
+    rounded: "{rounded.control}"
+    padding: "0 20px"
+    height: "48px"
   button-secondary-hover:
-    backgroundColor: "{colors.linen}"
+    backgroundColor: "{colors.hover-fill}"
   button-disabled:
     backgroundColor: "{colors.disabled-bg}"
     textColor: "{colors.disabled-ink}"
   card:
-    backgroundColor: "{colors.card}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "28px"
   textarea:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "10px 12px"
+    backgroundColor: "{colors.input-bg}"
+    textColor: "{colors.ink-white}"
+    rounded: "{rounded.field}"
+    padding: "12px 14px"
   score-badge:
-    backgroundColor: "{colors.card}"
+    backgroundColor: "{colors.surface-tint}"
     rounded: "{rounded.sm}"
     height: "28px"
-    width: "40px"
+    width: "42px"
 ---
 
 # Design System: Practice Room
 
 ## Overview
 
-**Creative North Star: "The Practice Room"**
+**Creative North Star: "The Studio Booth"**
 
-A quiet room with a desk, a notebook and a coach who tells you the truth. Warm paper instead of screen grey, a reading serif for the moments that matter (the question, the score), and a plain, highly legible sans for everything you read while working. Nothing competes with the question you are answering or the feedback you get back.
-
-Calm is a functional requirement, not a mood: the user is rehearsing under self-imposed pressure, so the interface never adds urgency. Red is reserved for one live signal (the recording dot) and real errors. Time pressure is stated in words ("time to wrap up"), never by turning the screen red. Rejected looks: dashboard chrome, gradients, glow, glass, emoji, exam-style red countdowns.
+A dark, high-contrast recording booth inspired by PurePin's crisp obsidian-and-crimson aesthetic. An obsidian canvas (`#0a0a0b`) warmed only by a subtle top-right maroon radial wash (`#2a0b10`), crisp `#151515` flat cards separated by hairline `1px` rules (`rgba(255, 255, 255, 0.08)`), bold Bricolage Grotesque headings with a coral accent word, and DM Sans for scannable body copy and feedback.
 
 **Key Characteristics:**
-- Warm neutral paper and ink, one restrained signal colour.
-- Literata for the question, headings and the score; Atkinson Hyperlegible Next for reading.
-- Flat cards on paper with 1px rules; no shadows.
-- One focal motion: the score counting up when a result arrives.
+- Dark obsidian ground (`#0a0a0b`) with `#151515` flat cards and subtle hairline borders; no box-shadows.
+- Bricolage Grotesque for display titles, card headings, timer digits, and scores; DM Sans for UI copy and feedback.
+- Crimson (`#e11d27`) and coral (`#ff3b4e`) reserved for primary actions, brand accents, active states, and live recording signals.
+- One focal motion: `CountUp` revealing the score when a result arrives.
 
 ## Colors
 
-Warm ink on paper; colour appears only to grade a score or flag a live state.
-
 ### Primary
-- **Ink** (#1c1b19): text, primary buttons, focus rings, the timer ring and the mic meter.
-- **Ink Soft** (#3a3834): primary button hover.
+- **Crimson** (#e11d27): primary action buttons and the header brand mark.
+- **Coral** (#ff3b4e): hover fills for primary actions, brand wordmark accent, active recording dot, progress ring, focus rings, and "Needs work" grades.
 
 ### Neutral
-- **Paper** (#f7f6f3): page background and browser theme colour.
-- **Card** (#ffffff): card surfaces.
-- **Graphite** (#5c5a55): secondary text, hints, meta lines (≥6:1 on paper and card).
-- **Rule** (#e3e1db): card edges, section dividers, ring and meter tracks.
-- **Field Edge** (#8c8a83): input and secondary-button borders (≥3:1, so controls are findable).
-- **Linen** (#f1f0ec): hover fill and locked textarea.
+- **Obsidian** (#0a0a0b): page background and browser theme colour.
+- **Surface** (#151515): card surfaces.
+- **Input Background** (#0f0f11): recessed inputs, textareas, and selectable question rows.
+- **Ink White** (#ffffff): primary text and headings.
+- **Muted Ash** (#9a9a9f): secondary text, hints, placeholders, dates, and disabled labels (≥4.5:1 on surfaces).
+- **Hairline** (rgba(255, 255, 255, 0.08)): card borders and section dividers.
+- **Field Edge** (rgba(255, 255, 255, 0.14)): input and secondary-button borders.
+- **Maroon** (#2a0b10): top-right atmospheric page wash, text selection, avatar tint, and accordion toggle fill.
 
 ### Tertiary (grading)
-- **Pine** (#15803d): "Strong answer" (8–10).
-- **Ochre** (#b45309): "Partly there" (5–7).
-- **Signal Red** (#b91c1c): "Needs work" (0–4), the recording dot, errors.
-
-### Named Rules
-**The One Signal Rule.** While recording, red appears exactly once: the steady dot. Buttons, rings and captions stay ink.
-**The Readable Grade Rule.** Grade colours are text colours at ≥4.5:1 on card; never lighten them for "softness".
+- **Pine** (#4ade80): "Strong answer" / "Strong interview" (8–10).
+- **Ochre** (#fbbf24): "Partly there" (5–7.9).
+- **Coral** (#ff3b4e): "Needs work" (0–4.9), recording dot, and errors.
 
 ## Typography
 
-**Display Font:** Literata (Georgia fallback), a warm book serif that makes the question and score feel considered.
-**Body Font:** Atkinson Hyperlegible Next (system-ui fallback), chosen for letterform clarity while reading feedback.
+**Display Font:** Bricolage Grotesque (system-ui fallback), 700–800 weight with tight tracking (`-0.02em` to `-0.04em`).
+**Body Font:** DM Sans (system-ui fallback), 400–700 weight for clear reading across feedback, transcripts, and controls.
 
 ### Hierarchy
-- **Display** (600, 2rem, 1.15, -0.01em): page title only.
-- **Score** (600, 3.5rem, 1, tabular): the result number.
-- **Timer** (600, 1.5rem, 1.2, tabular): the countdown digits inside the ring.
-- **Title** (600, 1.25rem, 1.3): card headings.
-- **Body** (400, 1rem, 1.55, max 68ch): feedback, tips, transcript; section headings use body size at 700.
-- **Label** (400, 0.875rem): hints, meta lines, dates, status.
+- **Display** (800, clamp(2.5rem, 6vw, 3.75rem), 1, -0.04em): page hero `<h1>`.
+- **Score** (800, 3.5rem, 1, tabular): result score reveal.
+- **Timer** (800, 1.5rem, 1.2, tabular): countdown digits inside the ring.
+- **Title** (700, 1.25rem, 1.3): card headings (`1.45rem` for active mock-interview questions).
+- **Body** (400, 1rem, 1.55, max 68ch): feedback, tips, transcript, and author note (`max 66ch`).
+- **Label** (500, 0.875rem): hints, meta lines, dates, and pill controls.
 
 ## Layout
 
-Single column, max 720px, 20px side padding (16px card padding under 520px). Cards stack with 16px gaps; sections inside a card divide with a 1px rule and 18px spacing. The recorder is a row of timer ring + controls that wraps on narrow screens. History rows are a three-column grid (badge, question, date) that stacks the date under the question below 520px.
+Single column, max `860px` (`24px` side padding; `16px` on `<= 640px`). Top navigation bar (`topbar`) separates brand mark and mode links (`Single question` / `Mock interview`). Cards stack with `18px` gaps; sections inside a card divide with `1px` hairlines and `18px` spacing.
 
 ## Elevation & Depth
 
-Flat. No shadows anywhere; depth comes from white cards on paper with a 1px Rule border.
+Flat. No box-shadows anywhere; depth comes from `#151515` cards on `#0a0a0b` canvas with `1px` hairline borders and `#0f0f11` recessed inputs.
 
 ## Shapes
 
-Gently rounded: 12px cards, 3px meter bars, 8px buttons and inputs, 6px badges and history rows, full circles only for the timer ring and status dot.
+Consistent corner hierarchy: `22px` cards, `18px` compound input pill containers, `16px` textareas and alerts, `14px` primary/secondary buttons and question rows, `12px` avatar and mobile radii, `10px` header brand mark, `8px` score badges, `999px` small pills and step bars.
 
 ## Components
 
-**Buttons.** Quietly solid. 44px tall, 8px radius, 600 weight, 16px icons from one stroke family. Primary is ink on white text; secondary is card with a Field Edge border. Hover deepens (Ink Soft) or fills Linen; press scales to 0.97 over 160ms; disabled is a flat Disabled fill with readable text, never faded opacity. Small variant (36px) for secondary actions like Clear history and Cancel.
+**Buttons.** 48px target (`38px` pill variant for header actions and example chips), `14px` radius (`999px` for small pills), `600` weight. Primary uses Crimson (`#e11d27`) shifting to Coral (`#ff3b4e`) on hover (`@media (hover: hover) and (pointer: fine)`), press scale `0.97` over `160ms`; disabled uses `#222226` fill with `#9a9a9f` text (no opacity reduction).
 
-**Question field.** Textarea with a clickable label (the card heading), Field Edge border, ink focus ring. Locks (Linen fill) once a recording exists; "Change question" discards the recording.
+**Compound Topic/Goal Field.** Recessed `#0f0f11` container (`18px` radius) holding a transparent input and primary submit button, with a coral `:focus-visible` ring on keyboard focus.
 
-**Recorder.** Hidden until recording. 112px ring counts down from 2:00 in ink; caption changes to "time to wrap up" in the last 15s. A steady red dot labels "Recording", an ink meter shows input level, and a red warning appears after 4s of silence.
-
-**Result card.** Title ("Result", "Previous attempt" or "Attempt from …"), score number with grade verdict, criteria line and previous best for the same question, then Feedback, How to improve, What you said (italic graphite), and the model answer behind a disclosure.
-
-**History.** Full-width row buttons with an outlined grade badge, the question and a short date; newest first, capped at 50.
+**Recorder.** 112px ring counting down from 2:00 with coral progress stroke, steady coral dot while recording, live input meter, and 4-second silence warning.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep red to the recording dot, "Needs work" and errors.
-- **Do** use Literata only for the title, card headings, the timer digits and the score.
-- **Do** give every control a 44px target (36px for small secondary actions) and an ink focus ring.
-- **Do** honour reduced motion: no press scale, no transitions on ring and meter, a gentle pulse instead of the spinner, the score shown without counting.
+- **Do** honour `prefers-reduced-motion`: drop spatial movement while preserving opacity/color feedback and instant `CountUp` values.
+- **Do** constrain prose containers to `66ch–68ch` for readability.
+- **Do** gate `:hover` rules under `@media (hover: hover) and (pointer: fine)` and maintain `>= 4.5:1` contrast across all text and disabled controls.
 
 ### Don't:
-- **Don't** add shadows, gradients, glass or glow.
-- **Don't** use opacity to show disabled states.
-- **Don't** add step numbers, eyebrows or labels above headings.
-- **Don't** show a raw model or HTTP error to the user; say what failed and what to do next.
+- **Don't** add box-shadows, nested cards, eyebrows/step labels above headings, or layout-shifting hover lifts.
+- **Don't** use `outline: none` without a `:focus-visible` ring replacement.
+- **Don't** show raw model or HTTP errors to the user; state what failed and the next step.

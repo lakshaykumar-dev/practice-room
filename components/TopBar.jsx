@@ -26,7 +26,7 @@ export default function TopBar({ mode, codeRequired, onSignOut, signOutDisabled 
           </Link>
         )}
         {codeRequired && onSignOut && (
-          <button className="btn small" onClick={onSignOut} disabled={signOutDisabled}>
+          <button type="button" className="btn small" onClick={onSignOut} disabled={signOutDisabled}>
             Sign out
           </button>
         )}

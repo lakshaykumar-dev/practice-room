@@ -8,11 +8,11 @@ web
 
 ## Users
 
-People improving how they communicate out loud: mostly job candidates (developers, managers, product people) rehearsing interview answers, and anyone practising for meetings or presentations. They practise on their own, at a desk with a laptop microphone. They say what they are preparing for, pick one of five suggested questions or type their own, answer it out loud, and want an honest read on how good the answer was.
+People improving how they communicate out loud: mostly job candidates (developers, managers, product people) rehearsing interview answers, and anyone practising for meetings or presentations. They practise on their own, at a desk with a laptop microphone. In single-question mode they say what they are preparing for, pick one of five suggested questions or type their own, answer it out loud, and get an honest read on how good the answer was. In mock-interview mode they enter a topic, answer 5 spoken questions back to back, and receive an overall interview score and debrief at the end.
 
 ## Product Purpose
 
-Practice Room turns solo interview practice into a feedback loop: question, spoken answer, score with specific feedback, a model answer to compare against, and a history of attempts to see improvement. Success is a candidate who retries a question and scores higher.
+Practice Room turns solo interview practice into a feedback loop: question, spoken answer, score with specific feedback, a model answer to compare against, and a history of attempts (and completed mock interviews) to see improvement. Success is a candidate who retries a question or completes an interview and scores higher.
 
 ## Positioning
 
@@ -20,20 +20,21 @@ The answer is spoken, not typed, so it practises the real interview skill. The a
 
 ## Operating Context
 
-Single page, used in short repeated sessions. Chrome or Edge on desktop; needs microphone permission. Each attempt calls two NVIDIA NIM models (transcription: nemotron-3-nano-omni; scoring: nemotron-3-ultra), so scoring takes several seconds.
+Two focused routes (`/` for single-question practice and `/interview` for a 5-question mock interview), used in short repeated sessions. Chrome or Edge on desktop; needs microphone permission. Each scored answer calls two NVIDIA NIM models (transcription: nemotron-3-nano-omni; scoring: nemotron-3-ultra), and the mock-interview summary calls nemotron-3-ultra, so processing takes several seconds.
 
 ## Capabilities and Constraints
 
-- First step: the user states a goal (e.g. “a .NET developer interview”); the AI suggests the 5 most likely questions. The goal is sent with every attempt so transcription and scoring use that context. Goal and suggestions persist in localStorage.
-- Recording is capped at 2 minutes and stops automatically.
+- **Single-question mode (`/`):** the user states a goal (e.g. “a .NET developer interview”); the AI suggests 5 common questions, or the user types their own. Goal and suggestions persist in `localStorage`.
+- **Mock-interview mode (`/interview`):** the user enters a topic, which generates 5 questions and starts a sequential 5-question spoken interview (with skip support) and hides per-question scores until the end, finishing with an overall score, summary debrief, strengths, focus areas, and an expandable breakdown of all 5 questions.
+- Recording is capped at 2 minutes per answer and stops automatically.
 - Audio is converted to 16 kHz mono WAV in the browser and is not stored.
 - Results: score out of 10, feedback, improvement tips, transcript ("What you said"), model answer.
-- History of the latest 50 attempts is kept in localStorage, in that browser only.
-- Next.js (App Router, JavaScript, plain CSS); no auth, no database.
+- History of up to 50 single-question attempts (`answer-scorer-history`) and 20 mock interviews (`practice-room-interviews`) is kept in `localStorage` in that browser only.
+- Next.js (App Router, JavaScript, plain CSS); optional shared access code (`APP_ACCESS_CODE`), no accounts, no database.
 
 ## Brand Commitments
 
-Name: Practice Room. Voice: a calm, focused coach. Quiet and low-pressure, honest feedback; a practice room, not an exam. No logo or other brand assets yet.
+Name: Practice Room. Voice: a calm, focused coach. Direct, honest feedback without exam gimmicks; a focused studio rather than a noisy dashboard.
 
 ## Evidence on Hand
 
@@ -43,7 +44,7 @@ None. No testimonials, usage data or sample questions; do not invent any.
 
 1. The answer is the work: the question, the recording and the feedback lead; chrome recedes.
 2. Honest over flattering: scores and feedback are stated plainly.
-3. Low pressure: nothing about the UI should feel like a timed exam beyond the real 2-minute limit.
+3. Low pressure: nothing about the UI should feel like a panic-inducing exam beyond the real 2-minute limit.
 4. Every state is clear: the user always knows whether it is ready, recording, working, done or failed.
 
 ## Accessibility & Inclusion
