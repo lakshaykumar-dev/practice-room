@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import CountUp from "@/components/CountUp";
 
 const MAX_SECONDS = 120;
@@ -355,9 +356,12 @@ export default function Home() {
       <header className="header">
         <div className="header-top">
           <h1 translate="no">Practice Room</h1>
-          {codeRequired && (
-            <button className="btn small" onClick={signOut} disabled={recording || loading}>Sign out</button>
-          )}
+          <div className="row">
+            <Link href="/interview" className="btn small">Mock interview</Link>
+            {codeRequired && (
+              <button className="btn small" onClick={signOut} disabled={recording || loading}>Sign out</button>
+            )}
+          </div>
         </div>
         <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
       </header>
