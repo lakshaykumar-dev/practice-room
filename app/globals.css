@@ -223,3 +223,17 @@ details p { margin-top: 4px; white-space: pre-wrap; }
   .btn:active:not(:disabled) { transform: none; }
   .spinner { animation: pulse 1.6s ease-in-out infinite; border-top-color: var(--track); }
 }
+
+/* Author note footer: a chat message from the developer. */
+.site-footer { color: var(--muted); font-size: var(--fs-small); padding: 0 16px 48px; text-align: center; }
+.site-footer p { margin: 4px 0; }
+.author-note { display: flex; gap: 12px; align-items: flex-start; max-width: 620px; margin: 0 auto 24px; text-align: left; }
+.author-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--bg); display: grid; place-items: center; font-weight: 600; font-size: var(--fs-small); letter-spacing: 0.02em; }
+.author-bubble { min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: 4px 14px 14px 14px; padding: 12px 16px; color: var(--text); line-height: 1.55; }
+.author-bubble p { margin: 0 0 8px; }
+.author-bubble p:last-child { margin-bottom: 0; }
+.author-bubble .author-name { font-weight: 600; font-size: var(--fs-small); }
+.author-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 500; }
+.author-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-underline-offset: 3px; }
+.author-links svg { flex: none; }
+.author-credit { font-size: 0.8125rem; }
