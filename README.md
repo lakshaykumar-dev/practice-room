@@ -2,6 +2,8 @@
 
 Practise speaking your answers out loud and get honest feedback.
 
+**Live app:** https://practice-room-ai.vercel.app
+
 1. Say what you're preparing for (for example "a .NET developer interview" or "management and leadership questions"). The AI suggests the 5 questions you're most likely to be asked.
 2. Pick a question, or type your own.
 3. Record your answer (up to 2 minutes).
