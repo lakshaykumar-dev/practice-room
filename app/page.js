@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import CountUp from "@/components/CountUp";
 import TopBar from "@/components/TopBar";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 const MAX_SECONDS = 120;
 const RADIUS = 52;
@@ -73,6 +74,7 @@ export default function Home() {
   const [codeInput, setCodeInput] = useState("");
   const [codeError, setCodeError] = useState("");
   const [checkingCode, setCheckingCode] = useState(false);
+  const [dialog, setDialog] = useState(null); // clear-history | sign-out | null
   const media = useRef(null);
   const tick = useRef(null);
   const meter = useRef(null);
@@ -143,7 +145,12 @@ export default function Home() {
   }
 
   function clearHistory() {
-    if (confirm("Delete all past attempts? This can’t be undone.")) saveHistory([]);
+    setDialog("clear-history");
+  }
+
+  function performClearHistory() {
+    saveHistory([]);
+    setDialog(null);
   }
 
   function saveGoal(g, list) {
@@ -177,11 +184,14 @@ export default function Home() {
 
   // For shared computers: forget the code and this person's practice data, back to the code screen.
   function signOut() {
-    if (!confirm("Sign out of Practice Room on this browser? This also clears your goal and practice history here, so the next person starts fresh.")) return;
+    setDialog("sign-out");
+  }
+
+  function performSignOut() {
     [ACCESS_KEY, HISTORY_KEY, GOAL_KEY].forEach((k) => localStorage.removeItem(k));
     setHistory([]); setGoal(""); setSuggestions([]); setQuestion(""); setAudio(null); setResult(null);
     setError(""); setSuggestError(""); setStatus("");
-    setCodeInput(""); setCodeError(""); setAccess("locked");
+    setCodeInput(""); setCodeError(""); setDialog(null); setAccess("locked");
     window.scrollTo(0, 0);
   }
 
@@ -555,6 +565,26 @@ export default function Home() {
           </ul>
         </section>
       )}
+
+      <ConfirmDialog
+        open={dialog === "clear-history"}
+        title="Delete all past attempts?"
+        message="This removes your saved practice history from this browser and can’t be undone."
+        confirmLabel="Delete history"
+        cancelLabel="Keep history"
+        onConfirm={performClearHistory}
+        onCancel={() => setDialog(null)}
+      />
+
+      <ConfirmDialog
+        open={dialog === "sign-out"}
+        title="Sign out on this browser?"
+        message="This forgets your access code and clears your saved goal and practice history here so the next person starts fresh."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        onConfirm={performSignOut}
+        onCancel={() => setDialog(null)}
+      />
     </main>
   );
 }

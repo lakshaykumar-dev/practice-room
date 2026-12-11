@@ -31,6 +31,7 @@ colors:
   avatar-edge: "rgba(255, 59, 78, 0.35)"
   chevron-edge: "rgba(255, 59, 78, 0.28)"
   surface-tint: "rgba(255, 255, 255, 0.02)"
+  backdrop: "rgba(10, 10, 11, 0.78)"
 typography:
   display:
     fontFamily: "Bricolage Grotesque, system-ui, sans-serif"

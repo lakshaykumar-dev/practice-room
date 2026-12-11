@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import CountUp from "@/components/CountUp";
 import TopBar from "@/components/TopBar";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   ACCESS_KEY,
   CIRCUMFERENCE,
@@ -58,6 +59,7 @@ export default function InterviewPage() {
   const [interviewResult, setInterviewResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [openItems, setOpenItems] = useState({});
+  const [dialog, setDialog] = useState(null); // clear-history | sign-out | end-interview | null
 
   const media = useRef(null);
   const tick = useRef(null);
@@ -163,17 +165,19 @@ export default function InterviewPage() {
   }
 
   function clearHistory() {
-    if (confirm("Delete all past interviews? This can’t be undone.")) saveHistory([]);
+    setDialog("clear-history");
+  }
+
+  function performClearHistory() {
+    saveHistory([]);
+    setDialog(null);
   }
 
   function signOut() {
-    if (
-      !confirm(
-        "Sign out of Practice Room on this browser? This clears your saved access code and interview history here.",
-      )
-    ) {
-      return;
-    }
+    setDialog("sign-out");
+  }
+
+  function performSignOut() {
     cleanupMedia();
     abort.current?.abort();
     [ACCESS_KEY, INTERVIEW_HISTORY_KEY, "answer-scorer-history", "answer-scorer-goal"].forEach((k) =>
@@ -193,6 +197,7 @@ export default function InterviewPage() {
     setStatus("");
     setCodeInput("");
     setCodeError("");
+    setDialog(null);
     setPhase("setup");
     setAccess("locked");
     window.scrollTo(0, 0);
@@ -469,9 +474,14 @@ export default function InterviewPage() {
   }
 
   function endInterview() {
-    if ((answers.length > 0 || recording || audio) && !confirm("End this interview? Your current progress will be lost.")) {
+    if (answers.length > 0 || recording || audio) {
+      setDialog("end-interview");
       return;
     }
+    performEndInterview();
+  }
+
+  function performEndInterview() {
     cleanupMedia();
     abort.current?.abort();
     setRecording(false);
@@ -484,6 +494,7 @@ export default function InterviewPage() {
     setQuestions([]);
     setAnswers([]);
     setCurrentIndex(0);
+    setDialog(null);
     setPhase("setup");
     setStatus("Interview ended.");
   }
@@ -996,6 +1007,36 @@ export default function InterviewPage() {
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={dialog === "clear-history"}
+        title="Delete all past interviews?"
+        message="This removes your saved mock interview history from this browser and can’t be undone."
+        confirmLabel="Delete history"
+        cancelLabel="Keep history"
+        onConfirm={performClearHistory}
+        onCancel={() => setDialog(null)}
+      />
+
+      <ConfirmDialog
+        open={dialog === "sign-out"}
+        title="Sign out on this browser?"
+        message="This forgets your saved access code and clears your interview history here so the next person starts fresh."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        onConfirm={performSignOut}
+        onCancel={() => setDialog(null)}
+      />
+
+      <ConfirmDialog
+        open={dialog === "end-interview"}
+        title="End this interview?"
+        message="Your current answers and recording in this session will be discarded."
+        confirmLabel="End interview"
+        cancelLabel="Keep practising"
+        onConfirm={performEndInterview}
+        onCancel={() => setDialog(null)}
+      />
     </main>
   );
 }
