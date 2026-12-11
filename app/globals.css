@@ -87,7 +87,7 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 18px;
-  font: inherit; font-weight: 600;
+  font: inherit; font-weight: 600; text-decoration: none;
   border-radius: 8px; border: 1px solid var(--field-border);
   background: var(--card); color: var(--text);
   cursor: pointer;
@@ -237,3 +237,33 @@ details p { margin-top: 4px; white-space: pre-wrap; }
 .author-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-underline-offset: 3px; }
 .author-links svg { flex: none; }
 .author-credit { font-size: 0.8125rem; }
+
+/* Mock interview mode */
+.interview-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.interview-progress { font-weight: 600; margin: 0 0 2px; }
+.step-bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 18px; }
+.step-bar { height: 4px; border-radius: 3px; background: var(--track); }
+.step-bar.done { background: var(--text); }
+.step-bar.active { background: var(--field-border); }
+.card .interview-question { font-size: 1.35rem; line-height: 1.35; margin: 0 0 8px; }
+
+.badge.skipped { color: var(--muted); border-color: var(--border); }
+.breakdown { border-top: 1px solid var(--border); }
+.breakdown-item { border-bottom: 1px solid var(--border); }
+.breakdown-toggle {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+  min-height: 52px; padding: 12px 8px; font: inherit; color: inherit; text-align: left;
+  background: none; border: 0; cursor: pointer; border-radius: 6px;
+}
+.breakdown-toggle:hover { background: var(--hover); }
+.breakdown-q { min-width: 0; }
+.breakdown-chevron { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.breakdown-body { padding: 4px 8px 18px 62px; display: grid; gap: 14px; }
+.breakdown-block h3 { font-size: var(--fs-body); font-weight: 700; margin: 0 0 4px; }
+.breakdown-block p { margin: 0; max-width: 68ch; }
+.breakdown-block ul { margin: 0; padding-left: 20px; max-width: 68ch; }
+.breakdown-block li + li { margin-top: 6px; }
+
+@media (max-width: 520px) {
+  .breakdown-body { padding-left: 8px; }
+}
