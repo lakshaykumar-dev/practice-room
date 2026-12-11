@@ -11,6 +11,15 @@ Audio is transcribed by `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`, with yo
 
 Built with Next.js (App Router), plain CSS, and the React Bits `CountUp` component. Works in Chrome and Edge on desktop; needs microphone access.
 
+## Install on your phone
+
+Practice Room is an installable web app (PWA). Open the deployed site, then:
+
+- **Android (Chrome):** menu (three dots) → **Add to Home screen** → **Install**.
+- **iPhone (Safari):** Share button → **Add to Home Screen**.
+
+It opens full screen like a normal app. It needs an internet connection, since scoring runs on NVIDIA's API.
+
 ## Run locally
 
 ```bash
