@@ -15,22 +15,24 @@ export default function TopBar({ mode, codeRequired, onSignOut, signOutDisabled 
         </span>
       </Link>
 
-      <div className="row">
-        {mode === "interview" ? (
-          <Link href="/" className="btn small">
-            Single question
-          </Link>
-        ) : (
-          <Link href="/interview" className="btn small">
-            Mock interview
-          </Link>
-        )}
-        {codeRequired && onSignOut && (
-          <button type="button" className="btn small" onClick={onSignOut} disabled={signOutDisabled}>
-            Sign out
-          </button>
-        )}
-      </div>
+      {mode !== "auth" && (
+        <div className="row">
+          {mode === "interview" || mode === "topic" ? (
+            <Link href="/" className="btn small">
+              Single question
+            </Link>
+          ) : (
+            <Link href="/topic" className="btn small">
+              Mock interview
+            </Link>
+          )}
+          {codeRequired && onSignOut && (
+            <button type="button" className="btn small" onClick={onSignOut} disabled={signOutDisabled}>
+              Sign out
+            </button>
+          )}
+        </div>
+      )}
     </nav>
   );
 }

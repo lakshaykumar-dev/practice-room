@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import CountUp from "@/components/CountUp";
 import TopBar from "@/components/TopBar";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -54,6 +55,7 @@ function grade(score) {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [question, setQuestion] = useState("");
   const [audio, setAudio] = useState(null);
   const [recording, setRecording] = useState(false);
@@ -69,11 +71,8 @@ export default function Home() {
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState("");
   const startBtn = useRef(null);
-  const [access, setAccess] = useState("checking"); // checking | locked | open
+  const [access, setAccess] = useState("checking"); // checking | open
   const [codeRequired, setCodeRequired] = useState(false);
-  const [codeInput, setCodeInput] = useState("");
-  const [codeError, setCodeError] = useState("");
-  const [checkingCode, setCheckingCode] = useState(false);
   const [dialog, setDialog] = useState(null); // clear-history | sign-out | null
   const media = useRef(null);
   const tick = useRef(null);
@@ -112,21 +111,19 @@ export default function Home() {
   useEffect(() => {
     fetch("/api/access", { headers: accessHeader() })
       .then(async (r) => {
-        if (r.status === 401) return setAccess("locked");
+        if (r.status === 401) {
+          router.replace("/auth?next=/");
+          return;
+        }
         setCodeRequired(!!(await r.json().catch(() => null))?.required);
         setAccess("open");
       })
       .catch(() => setAccess("open")); // offline etc.: the real requests will report the problem
-  }, []);
+  }, [router]);
 
   // Put the cursor in the first empty field on desktop only; on phones it would pop the keyboard.
   useEffect(() => {
-    if (!matchMedia("(pointer: fine)").matches) return;
-    if (access === "locked") {
-      document.getElementById("code")?.focus({ preventScroll: true });
-      return;
-    }
-    if (access !== "open") return;
+    if (access !== "open" || !matchMedia("(pointer: fine)").matches) return;
     const g = document.getElementById("goal");
     (g && !g.value ? g : document.getElementById("q"))?.focus({ preventScroll: true });
   }, [access]);
@@ -170,7 +167,10 @@ export default function Home() {
         body: JSON.stringify({ goal: g }),
       });
       const data = await res.json().catch(() => null);
-      if (data?.needsCode) setAccess("locked");
+      if (data?.needsCode) {
+        router.replace("/auth?next=/");
+        return;
+      }
       if (!res.ok || !data?.questions) throw new Error(data?.error ?? "Couldn’t suggest questions right now. Try again, or type your own question below.");
       saveGoal(g, data.questions);
       setStatus(`${data.questions.length} questions suggested. Pick one to answer.`);
@@ -189,28 +189,8 @@ export default function Home() {
 
   function performSignOut() {
     [ACCESS_KEY, HISTORY_KEY, GOAL_KEY].forEach((k) => localStorage.removeItem(k));
-    setHistory([]); setGoal(""); setSuggestions([]); setQuestion(""); setAudio(null); setResult(null);
-    setError(""); setSuggestError(""); setStatus("");
-    setCodeInput(""); setCodeError(""); setDialog(null); setAccess("locked");
-    window.scrollTo(0, 0);
-  }
-
-  async function saveCode(e) {
-    e.preventDefault();
-    const code = codeInput.trim();
-    setCheckingCode(true); setCodeError("");
-    try {
-      const res = await fetch("/api/access", { headers: { "x-access-code": code } });
-      if (res.status === 401) return setCodeError("That code isn\u2019t right. Check it and try again.");
-      if (!res.ok) throw new Error();
-      localStorage.setItem(ACCESS_KEY, code);
-      setAccess("open"); setCodeRequired(true); setCodeInput(""); setError(""); setSuggestError("");
-      setStatus("Access code accepted.");
-    } catch {
-      setCodeError("Couldn\u2019t check the code. Check your connection and try again.");
-    } finally {
-      setCheckingCode(false);
-    }
+    setDialog(null);
+    router.replace("/auth");
   }
 
   function pickQuestion(q) {
@@ -301,7 +281,10 @@ export default function Home() {
       form.append("audio", audio.blob, "answer.wav");
       const res = await fetch("/api/score", { method: "POST", body: form, headers: accessHeader(), signal: abort.current.signal });
       const data = await res.json().catch(() => null);
-      if (data?.needsCode) setAccess("locked");
+      if (data?.needsCode) {
+        router.replace("/auth?next=/");
+        return;
+      }
       if (!res.ok || !data) {
         throw new Error(data?.error ?? "Something went wrong while scoring. Your recording is kept, so submit it again.");
       }
@@ -341,31 +324,10 @@ export default function Home() {
     return (
       <main id="main-content" tabIndex={-1} className="page">
         <TopBar mode="single" />
-        <header className="header">
-          <div className="benefit-pill" aria-hidden="true">
-            <span className="benefit-item"><span className="benefit-dot" />Free</span>
-            <span className="benefit-item"><span className="benefit-dot" />No login</span>
-            <span className="benefit-item"><span className="benefit-dot" />Honest AI feedback</span>
-          </div>
-          <h1 translate="no">Practice <span>Room.</span></h1>
-          <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
-        </header>
-
-        {access === "locked" && (
-          <section className="card" aria-labelledby="c-title">
-            <h2 id="c-title"><label htmlFor="code">Enter access code</label></h2>
-            <p className="hint" id="c-hint">This Practice Room is private. Enter the code you were given; it’s saved in this browser so you only do this once.</p>
-            <form className="goal-row" onSubmit={saveCode}>
-              <input id="code" name="access-code" type="password" autoComplete="off" spellCheck={false}
-                aria-describedby={codeError ? "c-error" : "c-hint"} aria-invalid={!!codeError}
-                value={codeInput} onChange={(e) => setCodeInput(e.target.value)} />
-              <button className="btn primary" type="submit" disabled={!codeInput.trim() || checkingCode}>
-                {checkingCode ? "Checking…" : "Continue"}
-              </button>
-            </form>
-            {codeError && <p className="status warn status-spaced" id="c-error" role="alert">{codeError}</p>}
-          </section>
-        )}
+        <section className="card loading" aria-busy="true">
+          <div className="spinner" aria-hidden="true" />
+          <p>Checking access…</p>
+        </section>
       </main>
     );
   }

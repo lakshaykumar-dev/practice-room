@@ -20,12 +20,13 @@ The answer is spoken, not typed, so it practises the real interview skill. The a
 
 ## Operating Context
 
-Two focused routes (`/` for single-question practice and `/interview` for a 5-question mock interview), used in short repeated sessions. Chrome or Edge on desktop; needs microphone permission. Each scored answer calls two NVIDIA NIM models (transcription: nemotron-3-nano-omni; scoring: nemotron-3-ultra), and the mock-interview summary calls nemotron-3-ultra, so processing takes several seconds.
+Four focused routes (`/` for single-question practice, `/auth` for access-code unlock, `/topic` for choosing a mock-interview topic, and `/interview` for the 5-question spoken interview and final result), used in short repeated sessions. Chrome or Edge on desktop; needs microphone permission. Each scored answer calls two NVIDIA NIM models (transcription: nemotron-3-nano-omni; scoring: nemotron-3-ultra), and the mock-interview summary calls nemotron-3-ultra, so processing takes several seconds.
 
 ## Capabilities and Constraints
 
+- **Auth page (`/auth`):** when `APP_ACCESS_CODE` is configured, locked pages redirect here for access-code entry; once verified, the user continues to `/topic` (or their requested page).
 - **Single-question mode (`/`):** the user states a goal (e.g. “a .NET developer interview”); the AI suggests 5 common questions, or the user types their own. Goal and suggestions persist in `localStorage`.
-- **Mock-interview mode (`/interview`):** the user enters a topic, which generates 5 questions and starts a sequential 5-question spoken interview (with skip support) and hides per-question scores until the end, finishing with an overall score, summary debrief, strengths, focus areas, and an expandable breakdown of all 5 questions.
+- **Topic & mock-interview flow (`/topic` → `/interview`):** the user enters a topic on `/topic`, generates 5 questions, and transitions to `/interview?topic=…` for a sequential 5-question spoken interview (with skip support) that hides per-question scores until the end, finishing with an overall score, summary debrief, strengths, focus areas, and an expandable breakdown of all 5 questions.
 - Recording is capped at 2 minutes per answer and stops automatically.
 - Audio is converted to 16 kHz mono WAV in the browser and is not stored.
 - Results: score out of 10, feedback, improvement tips, transcript ("What you said"), model answer.

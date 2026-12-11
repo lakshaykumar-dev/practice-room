@@ -1,47 +1,44 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import CountUp from "@/components/CountUp";
 import TopBar from "@/components/TopBar";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   ACCESS_KEY,
   CIRCUMFERENCE,
-  EXAMPLE_GOALS,
+  INTERVIEW_HISTORY_KEY,
+  INTERVIEW_HISTORY_LIMIT,
   MAX_SECONDS,
+  PENDING_INTERVIEW_KEY,
   RADIUS,
   SILENCE_MS,
   Icon,
   accessHeader,
   fmt,
   grade,
+  interviewGrade,
   shortDate,
   toWav,
 } from "@/lib/practice";
-
-const INTERVIEW_HISTORY_KEY = "practice-room-interviews";
-const INTERVIEW_HISTORY_LIMIT = 20;
-
-function interviewGrade(score) {
-  if (score >= 8) return ["good", "Strong interview"];
-  if (score >= 5) return ["ok", "Partly there"];
-  return ["bad", "Needs work"];
-}
 
 function roundOneDecimal(value) {
   return Math.round(value * 10) / 10;
 }
 
-export default function InterviewPage() {
-  const [access, setAccess] = useState("checking"); // checking | locked | open
-  const [codeRequired, setCodeRequired] = useState(false);
-  const [codeInput, setCodeInput] = useState("");
-  const [codeError, setCodeError] = useState("");
-  const [checkingCode, setCheckingCode] = useState(false);
+function InterviewContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const topicParam = (searchParams.get("topic") ?? "").trim();
+  const idParam = (searchParams.get("id") ?? "").trim();
 
-  const [phase, setPhase] = useState("setup"); // setup | interview | result
-  const [topic, setTopic] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState("");
+  const [access, setAccess] = useState("checking"); // checking | open
+  const [codeRequired, setCodeRequired] = useState(false);
+
+  const [phase, setPhase] = useState("preparing"); // preparing | interview | result
+  const [topic, setTopic] = useState(topicParam);
+  const [prepareError, setPrepareError] = useState("");
 
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -59,7 +56,9 @@ export default function InterviewPage() {
   const [interviewResult, setInterviewResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [openItems, setOpenItems] = useState({});
-  const [dialog, setDialog] = useState(null); // clear-history | sign-out | end-interview | null
+  const [dialog, setDialog] = useState(null); // sign-out | end-interview | null
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState("");
 
   const media = useRef(null);
   const tick = useRef(null);
@@ -74,6 +73,12 @@ export default function InterviewPage() {
   const submitBtn = useRef(null);
   const resultHeading = useRef(null);
 
+  const authRedirectTarget = idParam
+    ? `/interview?id=${encodeURIComponent(idParam)}`
+    : topicParam
+      ? `/interview?topic=${encodeURIComponent(topicParam)}`
+      : "/topic";
+
   useEffect(() => {
     try {
       setHistory(JSON.parse(localStorage.getItem(INTERVIEW_HISTORY_KEY)) ?? []);
@@ -85,22 +90,104 @@ export default function InterviewPage() {
   useEffect(() => {
     fetch("/api/access", { headers: accessHeader() })
       .then(async (r) => {
-        if (r.status === 401) return setAccess("locked");
+        if (r.status === 401) {
+          router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
+          return;
+        }
         setCodeRequired(!!(await r.json().catch(() => null))?.required);
         setAccess("open");
       })
       .catch(() => setAccess("open"));
-  }, []);
+  }, [router, authRedirectTarget]);
+
+  const loadQuestionsForTopic = useCallback(
+    async (cleanTopic) => {
+      setPrepareError("");
+      setPhase("preparing");
+      setTopic(cleanTopic);
+      setStatus(`Preparing 5 interview questions for ${cleanTopic}…`);
+      try {
+        const res = await fetch("/api/questions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...accessHeader() },
+          body: JSON.stringify({ goal: cleanTopic }),
+        });
+        const data = await res.json().catch(() => null);
+        if (data?.needsCode) {
+          router.replace(`/auth?next=${encodeURIComponent(`/interview?topic=${encodeURIComponent(cleanTopic)}`)}`);
+          return;
+        }
+        if (!res.ok || !data?.questions?.length) {
+          throw new Error(data?.error ?? "Couldn’t start the interview right now. Please try again.");
+        }
+        setQuestions(data.questions.slice(0, 5));
+        setCurrentIndex(0);
+        setAnswers([]);
+        replaceAudio(null);
+        setElapsed(0);
+        setQuiet(false);
+        setInterviewResult(null);
+        setPhase("interview");
+        setStatus(`Interview started. Question 1 of ${Math.min(5, data.questions.length)}.`);
+      } catch (e) {
+        setPrepareError(e.message);
+        setStatus("");
+      }
+    },
+    [router],
+  );
 
   useEffect(() => {
-    if (!matchMedia("(pointer: fine)").matches) return;
-    if (access === "locked") {
-      document.getElementById("code")?.focus({ preventScroll: true });
+    if (access !== "open") return;
+
+    if (idParam) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(INTERVIEW_HISTORY_KEY)) ?? [];
+        const match = saved.find((item) => String(item.id) === idParam);
+        if (match) {
+          setTopic(match.goal);
+          setInterviewResult({ ...match, past: true });
+          setOpenItems({ 0: true });
+          setPhase("result");
+          return;
+        }
+      } catch {
+        // Fall through to /topic
+      }
+      router.replace("/topic");
       return;
     }
-    if (access !== "open" || phase !== "setup") return;
-    document.getElementById("topic")?.focus({ preventScroll: true });
-  }, [access, phase]);
+
+    if (!topicParam) {
+      router.replace("/topic");
+      return;
+    }
+
+    try {
+      const pendingRaw = sessionStorage.getItem(PENDING_INTERVIEW_KEY);
+      if (pendingRaw) {
+        const pending = JSON.parse(pendingRaw);
+        sessionStorage.removeItem(PENDING_INTERVIEW_KEY);
+        if (pending?.topic === topicParam && Array.isArray(pending?.questions) && pending.questions.length > 0) {
+          setTopic(pending.topic);
+          setQuestions(pending.questions.slice(0, 5));
+          setCurrentIndex(0);
+          setAnswers([]);
+          replaceAudio(null);
+          setElapsed(0);
+          setQuiet(false);
+          setInterviewResult(null);
+          setPhase("interview");
+          setStatus(`Interview started. Question 1 of ${Math.min(5, pending.questions.length)}.`);
+          return;
+        }
+      }
+    } catch {
+      sessionStorage.removeItem(PENDING_INTERVIEW_KEY);
+    }
+
+    loadQuestionsForTopic(topicParam);
+  }, [access, idParam, topicParam, router, loadQuestionsForTopic]);
 
   useEffect(() => {
     if (recording) stopBtn.current?.focus();
@@ -164,87 +251,39 @@ export default function InterviewPage() {
     localStorage.setItem(INTERVIEW_HISTORY_KEY, JSON.stringify(list));
   }
 
-  function clearHistory() {
-    setDialog("clear-history");
-  }
-
-  function performClearHistory() {
-    saveHistory([]);
-    setDialog(null);
-  }
-
-  function signOut() {
-    setDialog("sign-out");
-  }
-
   function performSignOut() {
     cleanupMedia();
     abort.current?.abort();
-    [ACCESS_KEY, INTERVIEW_HISTORY_KEY, "answer-scorer-history", "answer-scorer-goal"].forEach((k) =>
-      localStorage.removeItem(k),
+    [ACCESS_KEY, INTERVIEW_HISTORY_KEY, PENDING_INTERVIEW_KEY, "answer-scorer-history", "answer-scorer-goal"].forEach(
+      (k) => {
+        localStorage.removeItem(k);
+        sessionStorage.removeItem(k);
+      },
     );
-    setHistory([]);
-    setTopic("");
-    setQuestions([]);
-    setAnswers([]);
-    setCurrentIndex(0);
-    replaceAudio(null);
-    setRecording(false);
-    setLoading(false);
-    setInterviewResult(null);
-    setError("");
-    setStartError("");
-    setStatus("");
-    setCodeInput("");
-    setCodeError("");
     setDialog(null);
-    setPhase("setup");
-    setAccess("locked");
-    window.scrollTo(0, 0);
+    router.replace("/auth");
   }
 
-  async function saveCode(e) {
-    e.preventDefault();
-    const code = codeInput.trim();
-    setCheckingCode(true);
-    setCodeError("");
-    try {
-      const res = await fetch("/api/access", { headers: { "x-access-code": code } });
-      if (res.status === 401) return setCodeError("That code isn’t right. Check it and try again.");
-      if (!res.ok) throw new Error();
-      localStorage.setItem(ACCESS_KEY, code);
-      setAccess("open");
-      setCodeRequired(true);
-      setCodeInput("");
-      setError("");
-      setStartError("");
-      setStatus("Access code accepted.");
-    } catch {
-      setCodeError("Couldn’t check the code. Check your connection and try again.");
-    } finally {
-      setCheckingCode(false);
-    }
-  }
-
-  async function startInterview(customTopic = topic) {
-    const clean = customTopic.trim();
-    if (!clean) return;
-    setTopic(clean);
-    setStarting(true);
-    setStartError("");
-    setError("");
-    setStatus("Preparing 5 interview questions…");
+  async function restartSameTopic() {
+    const targetTopic = interviewResult?.goal || topic;
+    if (!targetTopic) return;
+    setRestarting(true);
+    setRestartError("");
     try {
       const res = await fetch("/api/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...accessHeader() },
-        body: JSON.stringify({ goal: clean }),
+        body: JSON.stringify({ goal: targetTopic }),
       });
       const data = await res.json().catch(() => null);
-      if (data?.needsCode) setAccess("locked");
-      if (!res.ok || !data?.questions?.length) {
-        throw new Error(data?.error ?? "Couldn’t start the interview right now. Please try again.");
+      if (data?.needsCode) {
+        router.replace(`/auth?next=${encodeURIComponent(`/interview?topic=${encodeURIComponent(targetTopic)}`)}`);
+        return;
       }
+      if (!res.ok || !data?.questions?.length) {
+        throw new Error(data?.error ?? "Couldn’t start a new interview right now. Please try again.");
+      }
+      setTopic(targetTopic);
       setQuestions(data.questions.slice(0, 5));
       setCurrentIndex(0);
       setAnswers([]);
@@ -254,11 +293,17 @@ export default function InterviewPage() {
       setInterviewResult(null);
       setPhase("interview");
       setStatus(`Interview started. Question 1 of ${Math.min(5, data.questions.length)}.`);
+      if (idParam) {
+        sessionStorage.setItem(
+          PENDING_INTERVIEW_KEY,
+          JSON.stringify({ topic: targetTopic, questions: data.questions.slice(0, 5) }),
+        );
+        router.replace(`/interview?topic=${encodeURIComponent(targetTopic)}`);
+      }
     } catch (e) {
-      setStartError(e.message);
-      setStatus("");
+      setRestartError(e.message);
     } finally {
-      setStarting(false);
+      setRestarting(false);
     }
   }
 
@@ -356,7 +401,10 @@ export default function InterviewPage() {
           signal: abort.current.signal,
         });
         const data = await res.json().catch(() => null);
-        if (data?.needsCode) setAccess("locked");
+        if (data?.needsCode) {
+          router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
+          return;
+        }
         if (res.ok && data?.summary) {
           debrief = {
             summary: data.summary,
@@ -420,7 +468,10 @@ export default function InterviewPage() {
         signal: abort.current.signal,
       });
       const data = await res.json().catch(() => null);
-      if (data?.needsCode) setAccess("locked");
+      if (data?.needsCode) {
+        router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
+        return;
+      }
       if (!res.ok || !data) {
         throw new Error(
           data?.error ?? "Something went wrong while scoring. Your recording is kept, so submit it again.",
@@ -491,28 +542,8 @@ export default function InterviewPage() {
     setElapsed(0);
     setQuiet(false);
     setError("");
-    setQuestions([]);
-    setAnswers([]);
-    setCurrentIndex(0);
     setDialog(null);
-    setPhase("setup");
-    setStatus("Interview ended.");
-  }
-
-  function openPastInterview(item) {
-    setInterviewResult({ ...item, past: true });
-    setOpenItems({ 0: true });
-    setPhase("result");
-  }
-
-  function resetToSetup() {
-    setInterviewResult(null);
-    setQuestions([]);
-    setAnswers([]);
-    setCurrentIndex(0);
-    setError("");
-    setStartError("");
-    setPhase("setup");
+    router.push("/topic");
   }
 
   function toggleItem(index) {
@@ -540,48 +571,10 @@ export default function InterviewPage() {
     return (
       <main id="main-content" tabIndex={-1} className="page">
         <TopBar mode="interview" />
-        <header className="header">
-          <div className="benefit-pill" aria-hidden="true">
-            <span className="benefit-item"><span className="benefit-dot" />5 questions</span>
-            <span className="benefit-item"><span className="benefit-dot" />Spoken answers</span>
-            <span className="benefit-item"><span className="benefit-dot" />End result</span>
-          </div>
-          <h1 translate="no">Mock <span>Interview.</span></h1>
-          <p>Enter a topic, answer 5 questions out loud, and get an overall interview score with feedback.</p>
-        </header>
-
-        {access === "locked" && (
-          <section className="card" aria-labelledby="c-title">
-            <h2 id="c-title">
-              <label htmlFor="code">Enter access code</label>
-            </h2>
-            <p className="hint" id="c-hint">
-              This Practice Room is private. Enter the code you were given; it’s saved in this browser so you only do
-              this once.
-            </p>
-            <form className="goal-row" onSubmit={saveCode}>
-              <input
-                id="code"
-                name="access-code"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                aria-describedby={codeError ? "c-error" : "c-hint"}
-                aria-invalid={!!codeError}
-                value={codeInput}
-                onChange={(e) => setCodeInput(e.target.value)}
-              />
-              <button className="btn primary" type="submit" disabled={!codeInput.trim() || checkingCode}>
-                {checkingCode ? "Checking…" : "Continue"}
-              </button>
-            </form>
-            {codeError && (
-              <p className="status warn status-spaced" id="c-error" role="alert">
-                {codeError}
-              </p>
-            )}
-          </section>
-        )}
+        <section className="card loading" aria-busy="true">
+          <div className="spinner" aria-hidden="true" />
+          <p>Checking access…</p>
+        </section>
       </main>
     );
   }
@@ -599,8 +592,8 @@ export default function InterviewPage() {
       <TopBar
         mode="interview"
         codeRequired={codeRequired}
-        onSignOut={signOut}
-        signOutDisabled={recording || loading || starting}
+        onSignOut={() => setDialog("sign-out")}
+        signOutDisabled={recording || loading || restarting}
       />
 
       <header className="header">
@@ -610,100 +603,30 @@ export default function InterviewPage() {
           <span className="benefit-item"><span className="benefit-dot" />End result</span>
         </div>
         <h1 translate="no">Mock <span>Interview.</span></h1>
-        <p>Enter a topic, answer 5 questions out loud, and get an overall interview score with detailed feedback.</p>
+        <p>Answer all 5 questions out loud on your chosen topic and review your full score and feedback at the end.</p>
       </header>
 
-      {phase === "setup" && (
+      {phase === "preparing" && (
         <>
-          <section className="card" aria-labelledby="t-title">
-            <h2 id="t-title">
-              <label htmlFor="topic">Choose your interview topic</label>
-            </h2>
-            <p className="hint" id="t-hint">
-              Once you start, you’ll answer 5 spoken questions one by one and receive your full result at the end.
-            </p>
-            <form
-              className="goal-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                startInterview();
-              }}
-            >
-              <input
-                id="topic"
-                name="topic"
-                type="text"
-                autoComplete="off"
-                aria-describedby="t-hint"
-                value={topic}
-                disabled={starting}
-                maxLength={300}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="e.g. A .NET developer interview…"
-              />
-              <button className="btn primary" type="submit" disabled={!topic.trim() || starting}>
-                {starting ? "Starting…" : "Start interview"}
-              </button>
-            </form>
-            {!topic.trim() && (
-              <div className="row examples">
-                <span className="meta">Try:</span>
-                {EXAMPLE_GOALS.map((x) => (
-                  <button
-                    key={x}
-                    type="button"
-                    className="btn small"
-                    onClick={() => startInterview(x)}
-                    disabled={starting}
-                  >
-                    {x}
-                  </button>
-                ))}
-              </div>
-            )}
-            {startError && (
-              <p className="status warn status-spaced" role="alert">
-                {startError}
+          {prepareError ? (
+            <section className="card" aria-labelledby="prep-err">
+              <h2 id="prep-err">Couldn’t prepare questions</h2>
+              <p className="alert" role="alert">
+                {prepareError}
               </p>
-            )}
-          </section>
-
-          {starting && (
+              <div className="row">
+                <button type="button" className="btn primary" onClick={() => loadQuestionsForTopic(topic)}>
+                  Try again
+                </button>
+                <Link href="/topic" className="btn">
+                  Change topic
+                </Link>
+              </div>
+            </section>
+          ) : (
             <section className="card loading" aria-busy="true">
               <div className="spinner" aria-hidden="true" />
               <p>Preparing 5 interview questions for “{topic}”…</p>
-            </section>
-          )}
-
-          {history.length > 0 && (
-            <section className="card" aria-labelledby="ih-title">
-              <div className="history-head">
-                <h2 id="ih-title">Past interviews</h2>
-                <button type="button" className="btn small" onClick={clearHistory}>
-                  Clear history
-                </button>
-              </div>
-              <ul className="history">
-                {history.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => openPastInterview(item)}
-                      aria-label={`${item.goal}, scored ${item.averageScore} out of 10, ${shortDate(item.id)}`}
-                    >
-                      <span className={`badge ${interviewGrade(item.averageScore)[0]}`} aria-hidden="true">
-                        {item.averageScore}
-                      </span>
-                      <span className="history-q" aria-hidden="true">
-                        {item.goal}
-                      </span>
-                      <span className="history-date" aria-hidden="true">
-                        {shortDate(item.id)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
         </>
@@ -904,26 +827,26 @@ export default function InterviewPage() {
             )}
 
             <div className="section row">
-              <button type="button" className="btn primary" onClick={resetToSetup} disabled={starting}>
+              <Link href="/topic" className="btn primary">
                 New topic
-              </button>
-              <button type="button" className="btn" onClick={() => startInterview(interviewResult.goal)} disabled={starting}>
+              </Link>
+              <button type="button" className="btn" onClick={restartSameTopic} disabled={restarting}>
                 {Icon.redo}
-                {starting ? "Starting…" : "Interview again"}
+                {restarting ? "Starting…" : "Interview again"}
               </button>
             </div>
           </section>
 
-          {starting && (
+          {restarting && (
             <section className="card loading" aria-busy="true">
               <div className="spinner" aria-hidden="true" />
               <p>Preparing 5 fresh questions for “{interviewResult.goal}”…</p>
             </section>
           )}
 
-          {startError && (
+          {restartError && (
             <p className="alert" role="alert">
-              {startError}
+              {restartError}
             </p>
           )}
 
@@ -1009,16 +932,6 @@ export default function InterviewPage() {
       )}
 
       <ConfirmDialog
-        open={dialog === "clear-history"}
-        title="Delete all past interviews?"
-        message="This removes your saved mock interview history from this browser and can’t be undone."
-        confirmLabel="Delete history"
-        cancelLabel="Keep history"
-        onConfirm={performClearHistory}
-        onCancel={() => setDialog(null)}
-      />
-
-      <ConfirmDialog
         open={dialog === "sign-out"}
         title="Sign out on this browser?"
         message="This forgets your saved access code and clears your interview history here so the next person starts fresh."
@@ -1038,5 +951,23 @@ export default function InterviewPage() {
         onCancel={() => setDialog(null)}
       />
     </main>
+  );
+}
+
+export default function InterviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <main id="main-content" tabIndex={-1} className="page">
+          <TopBar mode="interview" />
+          <section className="card loading" aria-busy="true">
+            <div className="spinner" aria-hidden="true" />
+            <p>Loading interview…</p>
+          </section>
+        </main>
+      }
+    >
+      <InterviewContent />
+    </Suspense>
   );
 }
