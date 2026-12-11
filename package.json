@@ -7,6 +7,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "motion": "^12.43.0",
     "next": "latest",
     "react": "latest",

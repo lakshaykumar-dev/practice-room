@@ -1,4 +1,5 @@
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const body = DM_Sans({
@@ -71,6 +72,7 @@ export default function RootLayout({ children }) {
             </div>
           </div>
         </footer>
+        <Analytics />
       </body>
     </html>
   );
