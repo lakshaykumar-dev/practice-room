@@ -68,6 +68,7 @@ export default function Home() {
   const [suggestError, setSuggestError] = useState("");
   const startBtn = useRef(null);
   const [access, setAccess] = useState("checking"); // checking | locked | open
+  const [codeRequired, setCodeRequired] = useState(false);
   const [codeInput, setCodeInput] = useState("");
   const [codeError, setCodeError] = useState("");
   const [checkingCode, setCheckingCode] = useState(false);
@@ -107,7 +108,11 @@ export default function Home() {
   // Ask the server whether this browser may use the app before showing it.
   useEffect(() => {
     fetch("/api/access", { headers: accessHeader() })
-      .then((r) => setAccess(r.status === 401 ? "locked" : "open"))
+      .then(async (r) => {
+        if (r.status === 401) return setAccess("locked");
+        setCodeRequired(!!(await r.json().catch(() => null))?.required);
+        setAccess("open");
+      })
       .catch(() => setAccess("open")); // offline etc.: the real requests will report the problem
   }, []);
 
@@ -164,6 +169,16 @@ export default function Home() {
     }
   }
 
+  // For shared computers: forget the code and this person's practice data, back to the code screen.
+  function signOut() {
+    if (!confirm("Sign out of Practice Room on this browser? This also clears your goal and practice history here, so the next person starts fresh.")) return;
+    [ACCESS_KEY, HISTORY_KEY, GOAL_KEY].forEach((k) => localStorage.removeItem(k));
+    setHistory([]); setGoal(""); setSuggestions([]); setQuestion(""); setAudio(null); setResult(null);
+    setError(""); setSuggestError(""); setStatus("");
+    setCodeInput(""); setCodeError(""); setAccess("locked");
+    window.scrollTo(0, 0);
+  }
+
   async function saveCode(e) {
     e.preventDefault();
     const code = codeInput.trim();
@@ -173,7 +188,7 @@ export default function Home() {
       if (res.status === 401) return setCodeError("That code isn\u2019t right. Check it and try again.");
       if (!res.ok) throw new Error();
       localStorage.setItem(ACCESS_KEY, code);
-      setAccess("open"); setCodeInput(""); setError(""); setSuggestError("");
+      setAccess("open"); setCodeRequired(true); setCodeInput(""); setError(""); setSuggestError("");
       setStatus("Access code accepted.");
     } catch {
       setCodeError("Couldn\u2019t check the code. Check your connection and try again.");
@@ -338,7 +353,12 @@ export default function Home() {
       <p className="sr-only" role="status" aria-live="polite">{status}</p>
 
       <header className="header">
-        <h1 translate="no">Practice Room</h1>
+        <div className="header-top">
+          <h1 translate="no">Practice Room</h1>
+          {codeRequired && (
+            <button className="btn small" onClick={signOut} disabled={recording || loading}>Sign out</button>
+          )}
+        </div>
         <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
       </header>
 

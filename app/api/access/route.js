@@ -2,7 +2,8 @@ import { denied } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
-// 204 when the request may use the app (right code, or no code configured), 401 otherwise.
+// 401 without a valid code; otherwise says whether a code is required at all,
+// so the page only offers "Sign out" when there is something to sign out of.
 export function GET(req) {
-  return denied(req) ?? new Response(null, { status: 204 });
+  return denied(req) ?? Response.json({ required: !!process.env.APP_ACCESS_CODE });
 }
