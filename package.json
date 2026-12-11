@@ -1,0 +1,15 @@
+{
+  "name": "practice-room",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "motion": "^12.43.0",
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  }
+}

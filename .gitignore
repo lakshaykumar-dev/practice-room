@@ -1,0 +1,9 @@
+node_modules
+.next
+.env*
+.vercel
+
+# Local Claude Code tooling (skills, hooks, agents)
+.claude/
+skills-lock.json
+.impeccable/
