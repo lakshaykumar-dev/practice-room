@@ -67,8 +67,10 @@ export default function Home() {
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState("");
   const startBtn = useRef(null);
-  const [needCode, setNeedCode] = useState(false);
+  const [access, setAccess] = useState("checking"); // checking | locked | open
   const [codeInput, setCodeInput] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [checkingCode, setCheckingCode] = useState(false);
   const media = useRef(null);
   const tick = useRef(null);
   const meter = useRef(null);
@@ -102,12 +104,19 @@ export default function Home() {
     h.focus({ preventScroll: true });
   }, [result]);
 
+  // Ask the server whether this browser may use the app before showing it.
+  useEffect(() => {
+    fetch("/api/access", { headers: accessHeader() })
+      .then((r) => setAccess(r.status === 401 ? "locked" : "open"))
+      .catch(() => setAccess("open")); // offline etc.: the real requests will report the problem
+  }, []);
+
   // Put the cursor in the first empty field on desktop only; on phones it would pop the keyboard.
   useEffect(() => {
-    if (!matchMedia("(pointer: fine)").matches) return;
+    if (access !== "open" || !matchMedia("(pointer: fine)").matches) return;
     const g = document.getElementById("goal");
-    (g && !g.value ? g : document.getElementById("q"))?.focus();
-  }, []);
+    (g && !g.value ? g : document.getElementById("q"))?.focus({ preventScroll: true });
+  }, [access]);
 
   // Warn before leaving mid-recording or mid-scoring.
   useEffect(() => {
@@ -143,7 +152,7 @@ export default function Home() {
         body: JSON.stringify({ goal: g }),
       });
       const data = await res.json().catch(() => null);
-      if (data?.needsCode) setNeedCode(true);
+      if (data?.needsCode) setAccess("locked");
       if (!res.ok || !data?.questions) throw new Error(data?.error ?? "Couldn’t suggest questions right now. Try again, or type your own question below.");
       saveGoal(g, data.questions);
       setStatus(`${data.questions.length} questions suggested. Pick one to answer.`);
@@ -155,11 +164,22 @@ export default function Home() {
     }
   }
 
-  function saveCode(e) {
+  async function saveCode(e) {
     e.preventDefault();
-    localStorage.setItem(ACCESS_KEY, codeInput.trim());
-    setNeedCode(false); setCodeInput(""); setError(""); setSuggestError("");
-    setStatus("Access code saved. Try that again.");
+    const code = codeInput.trim();
+    setCheckingCode(true); setCodeError("");
+    try {
+      const res = await fetch("/api/access", { headers: { "x-access-code": code } });
+      if (res.status === 401) return setCodeError("That code isn\u2019t right. Check it and try again.");
+      if (!res.ok) throw new Error();
+      localStorage.setItem(ACCESS_KEY, code);
+      setAccess("open"); setCodeInput(""); setError(""); setSuggestError("");
+      setStatus("Access code accepted.");
+    } catch {
+      setCodeError("Couldn\u2019t check the code. Check your connection and try again.");
+    } finally {
+      setCheckingCode(false);
+    }
   }
 
   function pickQuestion(q) {
@@ -250,7 +270,7 @@ export default function Home() {
       form.append("audio", audio.blob, "answer.wav");
       const res = await fetch("/api/score", { method: "POST", body: form, headers: accessHeader(), signal: abort.current.signal });
       const data = await res.json().catch(() => null);
-      if (data?.needsCode) setNeedCode(true);
+      if (data?.needsCode) setAccess("locked");
       if (!res.ok || !data) {
         throw new Error(data?.error ?? "Something went wrong while scoring. Your recording is kept, so submit it again.");
       }
@@ -286,6 +306,33 @@ export default function Home() {
     ? `Attempt from ${shortDate(result.id)}`
     : recording || audio || loading ? "Previous attempt" : "Result";
 
+  if (access !== "open") {
+    return (
+      <main className="page">
+      <header className="header">
+        <h1 translate="no">Practice Room</h1>
+        <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
+      </header>
+
+        {access === "locked" && (
+          <section className="card" aria-labelledby="c-title">
+            <h2 id="c-title"><label htmlFor="code">Enter access code</label></h2>
+            <p className="hint" id="c-hint">This Practice Room is private. Enter the code you were given; it’s saved in this browser so you only do this once.</p>
+            <form className="goal-row" onSubmit={saveCode}>
+              <input id="code" name="access-code" type="password" autoComplete="off" spellCheck={false}
+                aria-describedby={codeError ? "c-error" : "c-hint"} aria-invalid={!!codeError}
+                value={codeInput} onChange={(e) => setCodeInput(e.target.value)} autoFocus />
+              <button className="btn primary" type="submit" disabled={!codeInput.trim() || checkingCode}>
+                {checkingCode ? "Checking…" : "Continue"}
+              </button>
+            </form>
+            {codeError && <p className="status warn" id="c-error" role="alert" style={{ marginTop: 10 }}>{codeError}</p>}
+          </section>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="page">
       <p className="sr-only" role="status" aria-live="polite">{status}</p>
@@ -294,18 +341,6 @@ export default function Home() {
         <h1 translate="no">Practice Room</h1>
         <p>Practise speaking your answers out loud. Say what you’re preparing for, pick a question, and get an honest score with feedback.</p>
       </header>
-
-      {needCode && (
-        <section className="card" aria-labelledby="c-title">
-          <h2 id="c-title"><label htmlFor="code">Access code</label></h2>
-          <p className="hint" id="c-hint">This Practice Room is private. Enter the code you were given; it’s saved in this browser.</p>
-          <form className="goal-row" onSubmit={saveCode}>
-            <input id="code" name="access-code" type="text" autoComplete="off" spellCheck={false} aria-describedby="c-hint"
-              value={codeInput} onChange={(e) => setCodeInput(e.target.value)} autoFocus />
-            <button className="btn primary" type="submit" disabled={!codeInput.trim()}>Save code</button>
-          </form>
-        </section>
-      )}
 
       <section className="card" aria-labelledby="g-title">
         <h2 id="g-title"><label htmlFor="goal">What are you preparing for?</label></h2>

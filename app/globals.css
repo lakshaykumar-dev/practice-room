@@ -67,7 +67,7 @@ label { cursor: pointer; }
 .card h2 + .row, .card h2 + .recorder { margin-top: 16px; }
 .hint { color: var(--muted); font-size: var(--fs-small); margin: 0 0 14px; }
 
-textarea, input[type="text"] {
+textarea, input[type="text"], input[type="password"] {
   width: 100%;
   padding: 10px 12px;
   font: inherit;
@@ -77,7 +77,7 @@ textarea, input[type="text"] {
   border-radius: 8px;
   resize: vertical;
 }
-textarea:disabled, input[type="text"]:disabled { background: var(--hover); color: var(--muted); border-color: var(--border); }
+textarea:disabled, input[type="text"]:disabled, input[type="password"]:disabled { background: var(--hover); color: var(--muted); border-color: var(--border); }
 textarea::placeholder, input::placeholder { color: var(--muted); }
 
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

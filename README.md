@@ -27,7 +27,7 @@ Create `.env.local` with the variables below, then open http://localhost:3000.
 | `NVIDIA_API_KEY` | yes | Your NVIDIA NIM API key (`nvapi-…`) |
 | `NVIDIA_TRANSCRIBE_MODEL` | no | Defaults to `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` |
 | `NVIDIA_SCORE_MODEL` | no | Defaults to `nvidia/nemotron-3-ultra-550b-a55b` |
-| `APP_ACCESS_CODE` | recommended | Any long random string. When set, the app asks for this code before calling the API, so a public URL can't spend your NVIDIA credits. Share it only with people you want to use the app. |
+| `APP_ACCESS_CODE` | recommended | Any long random string. When set, the app opens on an access-code screen and the API refuses requests without the code, so a public URL can’t spend your NVIDIA credits. Share it only with people you want to use the app. |
 
 ## Deploy on Vercel
 
