@@ -5,18 +5,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import CountUp from "@/components/CountUp";
 import TopBar from "@/components/TopBar";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import RecordingFullscreen from "@/components/RecordingFullscreen";
 import {
   ACCESS_KEY,
-  CIRCUMFERENCE,
   INTERVIEW_HISTORY_KEY,
   INTERVIEW_HISTORY_LIMIT,
   MAX_SECONDS,
+  MIN_SECONDS,
   PENDING_INTERVIEW_KEY,
-  RADIUS,
   SILENCE_MS,
   Icon,
   accessHeader,
-  fmt,
+  enterFullscreen,
+  exitFullscreen,
   grade,
   interviewGrade,
   shortDate,
@@ -43,8 +44,8 @@ function InterviewContent() {
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState([]);
+  const answersRef = useRef([]);
 
-  const [audio, setAudio] = useState(null);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [quiet, setQuiet] = useState(false);
@@ -54,7 +55,6 @@ function InterviewContent() {
   const [status, setStatus] = useState("");
 
   const [interviewResult, setInterviewResult] = useState(null);
-  const [history, setHistory] = useState([]);
   const [openItems, setOpenItems] = useState({});
   const [dialog, setDialog] = useState(null); // sign-out | end-interview | null
   const [restarting, setRestarting] = useState(false);
@@ -67,10 +67,8 @@ function InterviewContent() {
   const audioCtx = useRef(null);
   const streamRef = useRef(null);
   const rafRef = useRef(null);
-  const audioUrlRef = useRef(null);
   const startBtn = useRef(null);
   const stopBtn = useRef(null);
-  const submitBtn = useRef(null);
   const resultHeading = useRef(null);
 
   const authRedirectTarget = idParam
@@ -80,12 +78,8 @@ function InterviewContent() {
       : "/topic";
 
   useEffect(() => {
-    try {
-      setHistory(JSON.parse(localStorage.getItem(INTERVIEW_HISTORY_KEY)) ?? []);
-    } catch {
-      localStorage.removeItem(INTERVIEW_HISTORY_KEY);
-    }
-  }, []);
+    answersRef.current = answers;
+  }, [answers]);
 
   useEffect(() => {
     fetch("/api/access", { headers: accessHeader() })
@@ -122,8 +116,8 @@ function InterviewContent() {
         }
         setQuestions(data.questions.slice(0, 5));
         setCurrentIndex(0);
+        answersRef.current = [];
         setAnswers([]);
-        replaceAudio(null);
         setElapsed(0);
         setQuiet(false);
         setInterviewResult(null);
@@ -172,8 +166,8 @@ function InterviewContent() {
           setTopic(pending.topic);
           setQuestions(pending.questions.slice(0, 5));
           setCurrentIndex(0);
+          answersRef.current = [];
           setAnswers([]);
-          replaceAudio(null);
           setElapsed(0);
           setQuiet(false);
           setInterviewResult(null);
@@ -190,18 +184,10 @@ function InterviewContent() {
   }, [access, idParam, topicParam, router, loadQuestionsForTopic]);
 
   useEffect(() => {
-    if (recording) stopBtn.current?.focus();
-  }, [recording]);
-
-  useEffect(() => {
-    if (audio) submitBtn.current?.focus();
-  }, [audio]);
-
-  useEffect(() => {
-    if (phase === "interview" && !recording && !audio && !loading) {
+    if (phase === "interview" && !recording && !loading) {
       startBtn.current?.focus({ preventScroll: true });
     }
-  }, [phase, currentIndex, recording, audio, loading]);
+  }, [phase, currentIndex, recording, loading]);
 
   useEffect(() => {
     const h = resultHeading.current;
@@ -221,7 +207,7 @@ function InterviewContent() {
   useEffect(() => {
     return () => {
       cleanupMedia();
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      exitFullscreen();
     };
   }, []);
 
@@ -240,20 +226,20 @@ function InterviewContent() {
     audioCtx.current = null;
   }
 
-  function replaceAudio(next) {
-    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-    audioUrlRef.current = next?.url ?? null;
-    setAudio(next);
-  }
-
-  function saveHistory(list) {
-    setHistory(list);
-    localStorage.setItem(INTERVIEW_HISTORY_KEY, JSON.stringify(list));
+  function persistInterview(record) {
+    try {
+      const prev = JSON.parse(localStorage.getItem(INTERVIEW_HISTORY_KEY)) ?? [];
+      const next = [record, ...prev].slice(0, INTERVIEW_HISTORY_LIMIT);
+      localStorage.setItem(INTERVIEW_HISTORY_KEY, JSON.stringify(next));
+    } catch {
+      localStorage.setItem(INTERVIEW_HISTORY_KEY, JSON.stringify([record]));
+    }
   }
 
   function performSignOut() {
     cleanupMedia();
     abort.current?.abort();
+    exitFullscreen();
     [ACCESS_KEY, INTERVIEW_HISTORY_KEY, PENDING_INTERVIEW_KEY, "answer-scorer-history", "answer-scorer-goal"].forEach(
       (k) => {
         localStorage.removeItem(k);
@@ -286,8 +272,8 @@ function InterviewContent() {
       setTopic(targetTopic);
       setQuestions(data.questions.slice(0, 5));
       setCurrentIndex(0);
+      answersRef.current = [];
       setAnswers([]);
-      replaceAudio(null);
       setElapsed(0);
       setQuiet(false);
       setInterviewResult(null);
@@ -307,9 +293,130 @@ function InterviewContent() {
     }
   }
 
+  async function finalizeInterview(completedAnswers, activeTopic) {
+    const totalScore = completedAnswers.reduce((sum, item) => sum + (item.skipped ? 0 : Number(item.score || 0)), 0);
+    const totalCount = completedAnswers.length;
+    const answeredCount = completedAnswers.filter((item) => !item.skipped).length;
+    const averageScore = totalCount ? roundOneDecimal(totalScore / totalCount) : 0;
+
+    let debrief = { summary: "", strengths: [], focusAreas: [] };
+    if (answeredCount > 0) {
+      setLoading(true);
+      setLoadingText("Preparing your overall interview result…");
+      setStatus("Preparing your overall interview result…");
+      abort.current = new AbortController();
+      try {
+        const res = await fetch("/api/interview-summary", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...accessHeader() },
+          body: JSON.stringify({ goal: activeTopic, answers: completedAnswers }),
+          signal: abort.current.signal,
+        });
+        const data = await res.json().catch(() => null);
+        if (data?.needsCode) {
+          router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
+          return;
+        }
+        if (res.ok && data?.summary) {
+          debrief = {
+            summary: data.summary,
+            strengths: data.strengths ?? [],
+            focusAreas: data.focusAreas ?? [],
+          };
+        }
+      } catch {
+        // Fallback smoothly: per-question scores and feedback are still shown.
+      } finally {
+        setLoading(false);
+        setLoadingText("");
+      }
+    }
+
+    const record = {
+      id: Date.now(),
+      goal: activeTopic,
+      averageScore,
+      totalScore: roundOneDecimal(totalScore),
+      maxScore: totalCount * 10,
+      answeredCount,
+      totalCount,
+      summary: debrief.summary,
+      strengths: debrief.strengths,
+      focusAreas: debrief.focusAreas,
+      answers: completedAnswers,
+    };
+
+    setInterviewResult(record);
+    setOpenItems({ 0: true });
+    setPhase("result");
+    persistInterview(record);
+    setStatus(`Interview complete. Overall score: ${averageScore} out of 10.`);
+  }
+
+  async function submitAudio(blob, activeQuestion, activeIndex, activeTotal, activeTopic) {
+    const isLast = activeIndex === activeTotal - 1;
+
+    setLoading(true);
+    setLoadingText(
+      isLast
+        ? `Scoring final answer (${activeIndex + 1} of ${activeTotal})…`
+        : `Saving answer ${activeIndex + 1} of ${activeTotal}…`,
+    );
+    setError("");
+    setStatus(`Submitting answer ${activeIndex + 1} of ${activeTotal}…`);
+    abort.current = new AbortController();
+
+    try {
+      const form = new FormData();
+      form.append("question", activeQuestion);
+      form.append("goal", activeTopic);
+      form.append("audio", blob, "answer.wav");
+      const res = await fetch("/api/score", {
+        method: "POST",
+        body: form,
+        headers: accessHeader(),
+        signal: abort.current.signal,
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.needsCode) {
+        router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
+        return;
+      }
+      if (!res.ok || !data) {
+        throw new Error(
+          data?.error ?? "Something went wrong while scoring. Please record your answer again.",
+        );
+      }
+
+      const nextAnswers = [...answersRef.current, { question: activeQuestion, skipped: false, ...data }];
+      answersRef.current = nextAnswers;
+      setAnswers(nextAnswers);
+      setElapsed(0);
+
+      if (isLast) {
+        setLoading(false);
+        await finalizeInterview(nextAnswers, activeTopic);
+      } else {
+        const nextIdx = activeIndex + 1;
+        setCurrentIndex(nextIdx);
+        setLoading(false);
+        setLoadingText("");
+        setStatus(`Answer saved. Moving to question ${nextIdx + 1} of ${activeTotal}.`);
+      }
+    } catch (e) {
+      setLoading(false);
+      setLoadingText("");
+      if (e.name === "AbortError") {
+        setStatus("Submission cancelled.");
+      } else {
+        setError(e.message);
+        setStatus("");
+      }
+    }
+  }
+
   async function startRecording() {
     setError("");
-    replaceAudio(null);
     setElapsed(0);
     setQuiet(false);
     let stream;
@@ -321,6 +428,11 @@ function InterviewContent() {
       );
     }
     streamRef.current = stream;
+
+    const activeQuestion = questions[currentIndex];
+    const activeIndex = currentIndex;
+    const activeTotal = questions.length;
+    const activeTopic = topic;
 
     const ac = new AudioContext();
     audioCtx.current = ac;
@@ -355,16 +467,28 @@ function InterviewContent() {
       streamRef.current = null;
       try {
         const wav = await toWav(new Blob(chunks, { type: rec.mimeType }));
-        replaceAudio({ ...wav, url: URL.createObjectURL(wav.blob) });
-        setStatus(`Recorded ${fmt(wav.seconds)}. Ready to submit.`);
+        if (wav.seconds <= MIN_SECONDS) {
+          setLoading(false);
+          setLoadingText("");
+          setError(
+            `Your recording was too short (${Math.max(1, Math.floor(wav.seconds))}s). Speak for more than ${MIN_SECONDS} seconds so we can score it.`,
+          );
+          setStatus(`Recording was too short. Speak for more than ${MIN_SECONDS} seconds.`);
+          return;
+        }
+        await submitAudio(wav.blob, activeQuestion, activeIndex, activeTotal, activeTopic);
       } catch {
-        setError("The recording couldn’t be processed. Record again.");
+        setLoading(false);
+        setLoadingText("");
+        setError("The recording couldn’t be processed. Please record again.");
       }
     };
+
     media.current = rec;
     rec.start();
     setRecording(true);
     setStatus("Recording started.");
+    enterFullscreen();
 
     const startedAt = Date.now();
     tick.current = setInterval(() => {
@@ -376,132 +500,16 @@ function InterviewContent() {
 
   function stopRecording() {
     clearInterval(tick.current);
-    if (media.current && media.current.state !== "inactive") media.current.stop();
+    exitFullscreen();
     setRecording(false);
     setQuiet(false);
-  }
-
-  async function finalizeInterview(completedAnswers) {
-    const totalScore = completedAnswers.reduce((sum, item) => sum + (item.skipped ? 0 : Number(item.score || 0)), 0);
-    const totalCount = completedAnswers.length;
-    const answeredCount = completedAnswers.filter((item) => !item.skipped).length;
-    const averageScore = totalCount ? roundOneDecimal(totalScore / totalCount) : 0;
-
-    let debrief = { summary: "", strengths: [], focusAreas: [] };
-    if (answeredCount > 0) {
-      setLoading(true);
-      setLoadingText("Preparing your overall interview result…");
-      setStatus("Preparing your overall interview result…");
-      abort.current = new AbortController();
-      try {
-        const res = await fetch("/api/interview-summary", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...accessHeader() },
-          body: JSON.stringify({ goal: topic, answers: completedAnswers }),
-          signal: abort.current.signal,
-        });
-        const data = await res.json().catch(() => null);
-        if (data?.needsCode) {
-          router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
-          return;
-        }
-        if (res.ok && data?.summary) {
-          debrief = {
-            summary: data.summary,
-            strengths: data.strengths ?? [],
-            focusAreas: data.focusAreas ?? [],
-          };
-        }
-      } catch {
-        // Fallback smoothly: per-question scores and feedback are still shown.
-      } finally {
-        setLoading(false);
-        setLoadingText("");
-      }
-    }
-
-    const record = {
-      id: Date.now(),
-      goal: topic,
-      averageScore,
-      totalScore: roundOneDecimal(totalScore),
-      maxScore: totalCount * 10,
-      answeredCount,
-      totalCount,
-      summary: debrief.summary,
-      strengths: debrief.strengths,
-      focusAreas: debrief.focusAreas,
-      answers: completedAnswers,
-    };
-
-    setInterviewResult(record);
-    setOpenItems({ 0: true });
-    setPhase("result");
-    saveHistory([record, ...history].slice(0, INTERVIEW_HISTORY_LIMIT));
-    setStatus(`Interview complete. Overall score: ${averageScore} out of 10.`);
-  }
-
-  async function submitAnswer() {
-    if (!audio) return;
-    const q = questions[currentIndex];
-    const isLast = currentIndex === questions.length - 1;
-
     setLoading(true);
-    setLoadingText(
-      isLast
-        ? `Scoring final answer (${currentIndex + 1} of ${questions.length})…`
-        : `Saving answer ${currentIndex + 1} of ${questions.length}…`,
-    );
-    setError("");
-    setStatus(`Submitting answer ${currentIndex + 1} of ${questions.length}…`);
-    abort.current = new AbortController();
-
-    try {
-      const form = new FormData();
-      form.append("question", q);
-      form.append("goal", topic);
-      form.append("audio", audio.blob, "answer.wav");
-      const res = await fetch("/api/score", {
-        method: "POST",
-        body: form,
-        headers: accessHeader(),
-        signal: abort.current.signal,
-      });
-      const data = await res.json().catch(() => null);
-      if (data?.needsCode) {
-        router.replace(`/auth?next=${encodeURIComponent(authRedirectTarget)}`);
-        return;
-      }
-      if (!res.ok || !data) {
-        throw new Error(
-          data?.error ?? "Something went wrong while scoring. Your recording is kept, so submit it again.",
-        );
-      }
-
-      const nextAnswers = [...answers, { question: q, skipped: false, ...data }];
-      setAnswers(nextAnswers);
-      replaceAudio(null);
-      setElapsed(0);
-
-      if (isLast) {
-        setLoading(false);
-        await finalizeInterview(nextAnswers);
-      } else {
-        const nextIdx = currentIndex + 1;
-        setCurrentIndex(nextIdx);
-        setLoading(false);
-        setLoadingText("");
-        setStatus(`Answer saved. Moving to question ${nextIdx + 1} of ${questions.length}.`);
-      }
-    } catch (e) {
+    setLoadingText("Checking recording…");
+    if (media.current && media.current.state !== "inactive") {
+      media.current.stop();
+    } else {
       setLoading(false);
       setLoadingText("");
-      if (e.name === "AbortError") {
-        setStatus("Submission cancelled. Your recording is kept.");
-      } else {
-        setError(e.message);
-        setStatus("");
-      }
     }
   }
 
@@ -509,14 +517,14 @@ function InterviewContent() {
     if (recording || loading) return;
     const q = questions[currentIndex];
     const isLast = currentIndex === questions.length - 1;
-    const nextAnswers = [...answers, { question: q, skipped: true, score: 0 }];
+    const nextAnswers = [...answersRef.current, { question: q, skipped: true, score: 0 }];
+    answersRef.current = nextAnswers;
     setAnswers(nextAnswers);
-    replaceAudio(null);
     setElapsed(0);
     setError("");
 
     if (isLast) {
-      await finalizeInterview(nextAnswers);
+      await finalizeInterview(nextAnswers, topic);
     } else {
       const nextIdx = currentIndex + 1;
       setCurrentIndex(nextIdx);
@@ -525,7 +533,7 @@ function InterviewContent() {
   }
 
   function endInterview() {
-    if (answers.length > 0 || recording || audio) {
+    if (answers.length > 0 || recording) {
       setDialog("end-interview");
       return;
     }
@@ -535,10 +543,10 @@ function InterviewContent() {
   function performEndInterview() {
     cleanupMedia();
     abort.current?.abort();
+    exitFullscreen();
     setRecording(false);
     setLoading(false);
     setLoadingText("");
-    replaceAudio(null);
     setElapsed(0);
     setQuiet(false);
     setError("");
@@ -563,7 +571,6 @@ function InterviewContent() {
     setOpenItems(mapped);
   }
 
-  const remaining = MAX_SECONDS - elapsed;
   const currentQuestion = questions[currentIndex] ?? "";
   const isLastQuestion = currentIndex === questions.length - 1;
 
@@ -669,81 +676,17 @@ function InterviewContent() {
 
           <section className="card" aria-labelledby="ia-title">
             <h2 id="ia-title">Your answer</h2>
-
-            {recording || audio ? (
-              <div className="recorder">
-                <div
-                  className="timer"
-                  role="timer"
-                  aria-label={recording ? `${fmt(Math.ceil(remaining))} left` : `${fmt(audio.seconds)} recorded`}
-                >
-                  <svg viewBox="0 0 120 120" aria-hidden="true">
-                    <circle className="track" cx="60" cy="60" r={RADIUS} />
-                    <circle
-                      className="progress"
-                      cx="60"
-                      cy="60"
-                      r={RADIUS}
-                      strokeDasharray={CIRCUMFERENCE}
-                      strokeDashoffset={
-                        CIRCUMFERENCE * (1 - (recording ? elapsed : audio.seconds) / MAX_SECONDS)
-                      }
-                    />
-                  </svg>
-                  <div className="time" aria-hidden="true">
-                    <strong>{recording ? fmt(Math.ceil(remaining)) : fmt(audio.seconds)}</strong>
-                    <span>{recording ? (remaining <= 15 ? "time to wrap up" : "left") : "recorded"}</span>
-                  </div>
-                </div>
-
-                <div className="recorder-side">
-                  {recording ? (
-                    <>
-                      <p className="status live">
-                        <span className="dot" />
-                        Recording
-                      </p>
-                      <div className="meter" aria-hidden="true">
-                        <div ref={meter} />
-                      </div>
-                      {quiet && (
-                        <p className="status warn">
-                          We can’t hear anything. Check that the right microphone is selected and not muted.
-                        </p>
-                      )}
-                      <div className="row">
-                        <button type="button" ref={stopBtn} className="btn primary" onClick={stopRecording}>
-                          {Icon.stop}Stop recording
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <audio controls src={audio.url} aria-label="Play back your answer" />
-                      <div className="row">
-                        <button type="button" ref={submitBtn} className="btn primary" onClick={submitAnswer} disabled={loading}>
-                          {Icon.send}
-                          {isLastQuestion ? "Submit & View results" : "Submit & Next question"}
-                        </button>
-                        <button type="button" className="btn" onClick={startRecording} disabled={loading}>
-                          {Icon.redo}Record again
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="row">
-                <button type="button" ref={startBtn} className="btn primary" onClick={startRecording} disabled={loading}>
-                  {Icon.mic}Start recording
-                </button>
-                <button type="button" className="btn" onClick={skipQuestion} disabled={loading}>
-                  {isLastQuestion ? "Skip & View results" : "Skip question"}
-                </button>
-                <p className="meta">Up to 2 minutes per answer.</p>
-              </div>
-            )}
+            <div className="row">
+              <button type="button" ref={startBtn} className="btn primary" onClick={startRecording} disabled={loading}>
+                {Icon.mic}Start recording
+              </button>
+              <button type="button" className="btn" onClick={skipQuestion} disabled={loading}>
+                {isLastQuestion ? "Skip & View results" : "Skip question"}
+              </button>
+              <p className="meta">
+                Opens full screen. Speak for more than {MIN_SECONDS}s (up to 2 minutes); stopping submits automatically.
+              </p>
+            </div>
           </section>
 
           {error && (
@@ -931,6 +874,19 @@ function InterviewContent() {
         </>
       )}
 
+      <RecordingFullscreen
+        open={recording}
+        topic={topic}
+        question={currentQuestion}
+        stepIndex={currentIndex}
+        totalSteps={questions.length}
+        elapsed={elapsed}
+        quiet={quiet}
+        meterRef={meter}
+        stopBtnRef={stopBtn}
+        onStop={stopRecording}
+      />
+
       <ConfirmDialog
         open={dialog === "sign-out"}
         title="Sign out on this browser?"
@@ -944,7 +900,7 @@ function InterviewContent() {
       <ConfirmDialog
         open={dialog === "end-interview"}
         title="End this interview?"
-        message="Your current answers and recording in this session will be discarded."
+        message="Your current answers in this session will be discarded."
         confirmLabel="End interview"
         cancelLabel="Keep practising"
         onConfirm={performEndInterview}

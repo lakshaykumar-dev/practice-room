@@ -27,7 +27,8 @@ Four focused routes (`/` for single-question practice, `/auth` for access-code u
 - **Auth page (`/auth`):** when `APP_ACCESS_CODE` is configured, locked pages redirect here for access-code entry; once verified, the user continues to `/topic` (or their requested page).
 - **Single-question mode (`/`):** the user states a goal (e.g. “a .NET developer interview”); the AI suggests 5 common questions, or the user types their own. Goal and suggestions persist in `localStorage`.
 - **Topic & mock-interview flow (`/topic` → `/interview`):** the user enters a topic on `/topic`, generates 5 questions, and transitions to `/interview?topic=…` for a sequential 5-question spoken interview (with skip support) that hides per-question scores until the end, finishing with an overall score, summary debrief, strengths, focus areas, and an expandable breakdown of all 5 questions.
-- Recording is capped at 2 minutes per answer and stops automatically.
+- Recording opens a distraction-free full-screen focus mode showing only the active question (plus topic and question number in mock-interview mode), timer ring, live mic meter, and Stop button; capped at 2 minutes per answer and stops automatically.
+- Recordings must be longer than 5 seconds (`> 5s`) to be sent for AI transcription and scoring; shorter recordings are rejected locally with a clear notice, and recordings longer than 5 seconds submit automatically on stop without extra playback/re-record steps.
 - Audio is converted to 16 kHz mono WAV in the browser and is not stored.
 - Results: score out of 10, feedback, improvement tips, transcript ("What you said"), model answer.
 - History of up to 50 single-question attempts (`answer-scorer-history`) and 20 mock interviews (`practice-room-interviews`) is kept in `localStorage` in that browser only.
