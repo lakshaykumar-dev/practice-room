@@ -325,6 +325,9 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
 
 /* Examples & suggested questions */
 .examples { margin-top: 14px; }
+.context-copy { margin: 8px 0 0; max-width: 68ch; color: #e2e2e6; }
+.suggest-prompt { display: grid; gap: 12px; }
+.suggest-ask { color: var(--muted); font-size: var(--fs-small); margin: 0; max-width: 68ch; }
 .section .suggestions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: none; }
 .section .suggestions li + li { margin-top: 0; }
 

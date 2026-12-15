@@ -74,12 +74,24 @@ export default function TopicPage() {
     setTopic(clean);
     setStarting(true);
     setStartError("");
-    setStatus("Preparing 5 interview questions…");
+    setStatus("Refining topic and preparing 5 interview questions…");
     try {
-      const res = await fetch("/api/questions", {
+      const ctxRes = await fetch("/api/context", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...accessHeader() },
         body: JSON.stringify({ goal: clean }),
+      });
+      const ctxData = await ctxRes.json().catch(() => null);
+      if (ctxData?.needsCode) {
+        router.replace("/auth?next=/topic");
+        return;
+      }
+      const refinedTopic = ctxRes.ok && ctxData?.context ? ctxData.context : clean;
+
+      const res = await fetch("/api/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...accessHeader() },
+        body: JSON.stringify({ goal: refinedTopic }),
       });
       const data = await res.json().catch(() => null);
       if (data?.needsCode) {
@@ -91,9 +103,9 @@ export default function TopicPage() {
       }
       sessionStorage.setItem(
         PENDING_INTERVIEW_KEY,
-        JSON.stringify({ topic: clean, questions: data.questions.slice(0, 5) }),
+        JSON.stringify({ topic: refinedTopic, questions: data.questions.slice(0, 5) }),
       );
-      router.push(`/interview?topic=${encodeURIComponent(clean)}`);
+      router.push(`/interview?topic=${encodeURIComponent(refinedTopic)}`);
     } catch (e) {
       setStartError(e.message);
       setStatus("");

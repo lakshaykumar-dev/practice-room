@@ -13,6 +13,7 @@ export default function RecordingFullscreen({
   meterRef,
   stopBtnRef,
   onStop,
+  onFullscreenExit,
 }) {
   const titleId = useId();
 
@@ -21,10 +22,23 @@ export default function RecordingFullscreen({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     stopBtnRef.current?.focus();
+
+    let wasFullscreen = !!document.fullscreenElement;
+    const handleFullscreenChange = () => {
+      if (document.fullscreenElement) {
+        wasFullscreen = true;
+      } else if (wasFullscreen) {
+        wasFullscreen = false;
+        onFullscreenExit?.();
+      }
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+
     return () => {
       document.body.style.overflow = prevOverflow;
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
-  }, [open, stopBtnRef]);
+  }, [open, stopBtnRef, onFullscreenExit]);
 
   if (!open) return null;
 
@@ -68,8 +82,8 @@ export default function RecordingFullscreen({
             {question}
           </h2>
           <p className="hint tight">
-            Speak your answer out loud (more than {MIN_SECONDS} seconds, up to 2 minutes). When you stop, it submits
-            automatically.
+            Speak your answer out loud (more than {MIN_SECONDS} seconds, up to 2 minutes). Exiting full screen stops
+            recording with no answer saved.
           </p>
         </div>
 

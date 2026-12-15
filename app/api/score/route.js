@@ -1,4 +1,4 @@
-import { chat, parseJson } from "@/lib/nvidia";
+import { chat, missingApiKey, parseJson } from "@/lib/nvidia";
 import { denied } from "@/lib/access";
 
 export const maxDuration = 60; // two model calls can take a while on a cold start
@@ -14,9 +14,11 @@ Reply with ONLY JSON:
 export async function POST(req) {
   const blocked = denied(req);
   if (blocked) return blocked;
+  const noKey = missingApiKey();
+  if (noKey) return noKey;
   const form = await req.formData();
   const question = form.get("question")?.trim().slice(0, 1000);
-  const goal = form.get("goal")?.trim().slice(0, 300);
+  const goal = form.get("goal")?.trim().slice(0, 800);
   const audio = form.get("audio");
   if (!question || !audio?.size) {
     return Response.json({ error: "Question and recording are required." }, { status: 400 });

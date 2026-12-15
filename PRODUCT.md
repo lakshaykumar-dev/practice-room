@@ -20,12 +20,13 @@ The answer is spoken, not typed, so it practises the real interview skill. The a
 
 ## Operating Context
 
-Four focused routes (`/` for single-question practice, `/auth` for access-code unlock, `/topic` for choosing a mock-interview topic, and `/interview` for the 5-question spoken interview and final result), used in short repeated sessions. Chrome or Edge on desktop; needs microphone permission. Each scored answer calls two NVIDIA NIM models (transcription: nemotron-3-nano-omni; scoring: nemotron-3-ultra), and the mock-interview summary calls nemotron-3-ultra, so processing takes several seconds.
+Five focused routes (`/` to set what you are preparing for and let AI refine it into clean context, `/practice` to type or request suggested questions and record spoken answers, `/auth` for access-code unlock, `/topic` for choosing a mock-interview topic, and `/interview` for the 5-question spoken interview and final result), used in short repeated sessions. Chrome or Edge on desktop; needs microphone permission. Context refinement, question suggestions, and interview summaries call `nemotron-3-ultra`; each scored answer calls `nemotron-3-nano-omni` (transcription) and `nemotron-3-ultra` (scoring), so processing takes several seconds.
 
 ## Capabilities and Constraints
 
-- **Auth page (`/auth`):** when `APP_ACCESS_CODE` is configured, locked pages redirect here for access-code entry; once verified, the user continues to `/topic` (or their requested page).
-- **Single-question mode (`/`):** the user states a goal (e.g. “a .NET developer interview”); the AI suggests 5 common questions, or the user types their own. Goal and suggestions persist in `localStorage`.
+- **Auth page (`/auth`):** when `APP_ACCESS_CODE` is configured, locked pages redirect here for access-code entry; once verified, the user continues to `/` (or their requested page).
+- **Goal & context preparation (`/` → `/api/context` → `/practice`):** on `/`, the user writes freely what they are preparing for (rough notes or imperfect grammar allowed). NVIDIA rewrites it into clear, well-worded context (`POST /api/context`) and opens `/practice`.
+- **Question & answer practice (`/practice`):** displays the refined context, provides a question input, asks below the input whether the user wants suggested questions generated from their context (`POST /api/questions`), and runs fullscreen spoken recording (`> 5s` auto-submit) with scoring and attempt history.
 - **Topic & mock-interview flow (`/topic` → `/interview`):** the user enters a topic on `/topic`, generates 5 questions, and transitions to `/interview?topic=…` for a sequential 5-question spoken interview (with skip support) that hides per-question scores until the end, finishing with an overall score, summary debrief, strengths, focus areas, and an expandable breakdown of all 5 questions.
 - Recording opens a distraction-free full-screen focus mode showing only the active question (plus topic and question number in mock-interview mode), timer ring, live mic meter, and Stop button; capped at 2 minutes per answer and stops automatically.
 - Recordings must be longer than 5 seconds (`> 5s`) to be sent for AI transcription and scoring; shorter recordings are rejected locally with a clear notice, and recordings longer than 5 seconds submit automatically on stop without extra playback/re-record steps.

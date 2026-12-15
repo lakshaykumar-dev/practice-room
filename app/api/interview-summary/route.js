@@ -1,4 +1,4 @@
-import { chat, parseJson } from "@/lib/nvidia";
+import { chat, missingApiKey, parseJson } from "@/lib/nvidia";
 import { denied } from "@/lib/access";
 
 export const maxDuration = 60;
@@ -13,6 +13,8 @@ Reply with ONLY JSON:
 export async function POST(req) {
   const blocked = denied(req);
   if (blocked) return blocked;
+  const noKey = missingApiKey();
+  if (noKey) return noKey;
 
   const { goal, answers } = await req.json().catch(() => ({}));
   const topic = typeof goal === "string" ? goal.trim().slice(0, 300) : "";

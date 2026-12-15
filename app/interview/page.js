@@ -56,7 +56,7 @@ function InterviewContent() {
 
   const [interviewResult, setInterviewResult] = useState(null);
   const [openItems, setOpenItems] = useState({});
-  const [dialog, setDialog] = useState(null); // sign-out | end-interview | null
+  const [dialog, setDialog] = useState(null); // sign-out | end-interview | confirm-record | null
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState("");
 
@@ -67,6 +67,7 @@ function InterviewContent() {
   const audioCtx = useRef(null);
   const streamRef = useRef(null);
   const rafRef = useRef(null);
+  const stoppingRef = useRef(false);
   const startBtn = useRef(null);
   const stopBtn = useRef(null);
   const resultHeading = useRef(null);
@@ -416,13 +417,16 @@ function InterviewContent() {
   }
 
   async function startRecording() {
+    stoppingRef.current = false;
     setError("");
     setElapsed(0);
     setQuiet(false);
+    enterFullscreen();
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      exitFullscreen();
       return setError(
         "Microphone access was blocked. Allow it from the icon in the address bar, then press Start recording again.",
       );
@@ -488,7 +492,6 @@ function InterviewContent() {
     rec.start();
     setRecording(true);
     setStatus("Recording started.");
-    enterFullscreen();
 
     const startedAt = Date.now();
     tick.current = setInterval(() => {
@@ -499,6 +502,7 @@ function InterviewContent() {
   }
 
   function stopRecording() {
+    stoppingRef.current = true;
     clearInterval(tick.current);
     exitFullscreen();
     setRecording(false);
@@ -512,6 +516,29 @@ function InterviewContent() {
       setLoadingText("");
     }
   }
+
+  const abortOnFullscreenExit = useCallback(() => {
+    if (stoppingRef.current) return;
+    clearInterval(tick.current);
+    cancelAnimationFrame(rafRef.current);
+    if (media.current && media.current.state !== "inactive") {
+      media.current.onstop = null;
+      media.current.stop();
+    }
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (audioCtx.current && audioCtx.current.state !== "closed") {
+      audioCtx.current.close().catch(() => {});
+    }
+    audioCtx.current = null;
+    setRecording(false);
+    setQuiet(false);
+    setElapsed(0);
+    setLoading(false);
+    setLoadingText("");
+    setError("Recording stopped because you exited full-screen mode. No answer was saved.");
+    setStatus("Recording stopped with no answer because full-screen mode was exited.");
+  }, []);
 
   async function skipQuestion() {
     if (recording || loading) return;
@@ -677,7 +704,7 @@ function InterviewContent() {
           <section className="card" aria-labelledby="ia-title">
             <h2 id="ia-title">Your answer</h2>
             <div className="row">
-              <button type="button" ref={startBtn} className="btn primary" onClick={startRecording} disabled={loading}>
+              <button type="button" ref={startBtn} className="btn primary" onClick={() => setDialog("confirm-record")} disabled={loading}>
                 {Icon.mic}Start recording
               </button>
               <button type="button" className="btn" onClick={skipQuestion} disabled={loading}>
@@ -885,6 +912,20 @@ function InterviewContent() {
         meterRef={meter}
         stopBtnRef={stopBtn}
         onStop={stopRecording}
+        onFullscreenExit={abortOnFullscreenExit}
+      />
+
+      <ConfirmDialog
+        open={dialog === "confirm-record"}
+        title="Are you prepared to answer?"
+        message="Your screen will go into full-screen mode so you can answer honestly without distractions. If you exit full-screen mode before clicking Stop, recording will stop with no answer saved."
+        confirmLabel="Yes, proceed"
+        cancelLabel="No"
+        onConfirm={() => {
+          setDialog(null);
+          startRecording();
+        }}
+        onCancel={() => setDialog(null)}
       />
 
       <ConfirmDialog

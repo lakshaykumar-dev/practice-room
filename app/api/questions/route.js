@@ -1,4 +1,4 @@
-import { chat, parseJson } from "@/lib/nvidia";
+import { chat, missingApiKey, parseJson } from "@/lib/nvidia";
 import { denied } from "@/lib/access";
 
 export const maxDuration = 60; // two model calls can take a while on a cold start
@@ -10,8 +10,10 @@ Reply with ONLY JSON: {"questions": ["...", "...", "...", "...", "..."]}`;
 export async function POST(req) {
   const blocked = denied(req);
   if (blocked) return blocked;
+  const noKey = missingApiKey();
+  if (noKey) return noKey;
   const { goal } = await req.json().catch(() => ({}));
-  const g = typeof goal === "string" ? goal.trim().slice(0, 300) : "";
+  const g = typeof goal === "string" ? goal.trim().slice(0, 800) : "";
   if (!g) return Response.json({ error: "Tell us what you’re preparing for first." }, { status: 400 });
 
   try {

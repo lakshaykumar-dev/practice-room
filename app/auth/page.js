@@ -6,7 +6,7 @@ import { ACCESS_KEY, accessHeader } from "@/lib/practice";
 
 function safeDestination(raw) {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/auth")) {
-    return "/topic";
+    return "/";
   }
   return raw;
 }
@@ -72,7 +72,7 @@ function AuthContent() {
         <h1 translate="no">
           Enter <span>Access Code.</span>
         </h1>
-        <p>Enter the access code you were given to open Practice Room and choose your interview topic.</p>
+        <p>Enter the access code you were given to open Practice Room and set what you’re preparing for.</p>
       </header>
 
       {checking ? (
