@@ -844,7 +844,7 @@ function InterviewContent() {
                         className={item.skipped ? "badge skipped" : `badge ${itemTone}`}
                         aria-label={item.skipped ? "Skipped" : `Score ${item.score} out of 10`}
                       >
-                        {item.skipped ? "—" : item.score}
+                        {item.skipped ? "-" : item.score}
                       </span>
                       <span className="breakdown-q">
                         <strong>Q{idx + 1}.</strong> {item.question}

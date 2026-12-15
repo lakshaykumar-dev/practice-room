@@ -89,9 +89,9 @@ h2 { font-weight: 700; letter-spacing: -0.02em; }
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 24px 0;
+  padding: 20px 0;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 40px;
+  margin-bottom: 28px;
 }
 
 .brand {
@@ -128,7 +128,35 @@ h2 { font-weight: 700; letter-spacing: -0.02em; }
 .brand-wordmark.small { font-size: 1.125rem; }
 
 /* Hero */
-.header { margin-bottom: 36px; }
+.header { margin-bottom: 24px; }
+.header-inline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.topic-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.topic-highlight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(42, 11, 16, 0.65);
+  border: 1px solid rgba(255, 59, 78, 0.35);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
 
 .benefit-pill {
   display: inline-flex;
@@ -175,13 +203,14 @@ h2 { font-weight: 700; letter-spacing: -0.02em; }
   line-height: 1.6;
   max-width: 58ch;
 }
+.header p strong { color: var(--text); font-weight: 600; }
 
 /* Cards */
 .card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 22px;
-  padding: 28px;
+  padding: 24px;
   margin-bottom: 18px;
 }
 
@@ -325,9 +354,15 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
 
 /* Examples & suggested questions */
 .examples { margin-top: 14px; }
-.context-copy { margin: 8px 0 0; max-width: 68ch; color: #e2e2e6; }
 .suggest-prompt { display: grid; gap: 12px; }
-.suggest-ask { color: var(--muted); font-size: var(--fs-small); margin: 0; max-width: 68ch; }
+.suggest-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suggest-ask { color: var(--muted); font-size: var(--fs-small); margin: 0; max-width: 52ch; }
 .section .suggestions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: none; }
 .section .suggestions li + li { margin-top: 0; }
 

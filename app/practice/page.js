@@ -28,9 +28,11 @@ export default function PracticePage() {
   const [access, setAccess] = useState("checking"); // checking | open
   const [codeRequired, setCodeRequired] = useState(false);
 
-  const [contextReady, setContextReady] = useState(false);
+  const [ready, setReady] = useState(false);
   const [context, setContext] = useState("");
   const [rawGoal, setRawGoal] = useState("");
+  const [topicLabel, setTopicLabel] = useState("");
+  const [greeting, setGreeting] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState("");
@@ -74,8 +76,10 @@ export default function PracticePage() {
       }
       setContext(savedContext);
       setRawGoal((saved?.rawGoal ?? "").trim());
+      setTopicLabel((saved?.topicLabel ?? "").trim());
+      setGreeting((saved?.greeting ?? "").replace(/["“”]/g, "").trim());
       setSuggestions(Array.isArray(saved?.suggestions) ? saved.suggestions : []);
-      setContextReady(true);
+      setReady(true);
     } catch {
       localStorage.removeItem(GOAL_KEY);
       router.replace("/");
@@ -96,9 +100,9 @@ export default function PracticePage() {
   }, [router]);
 
   useEffect(() => {
-    if (access !== "open" || !contextReady || !matchMedia("(pointer: fine)").matches) return;
+    if (access !== "open" || !ready || !matchMedia("(pointer: fine)").matches) return;
     document.getElementById("q")?.focus({ preventScroll: true });
-  }, [access, contextReady]);
+  }, [access, ready]);
 
   useEffect(() => {
     const h = resultHeading.current;
@@ -156,7 +160,7 @@ export default function PracticePage() {
     if (!context) return;
     setSuggesting(true);
     setSuggestError("");
-    setStatus("Generating suggested questions from your context…");
+    setStatus("Generating suggested questions…");
     try {
       const res = await fetch("/api/questions", {
         method: "POST",
@@ -174,7 +178,14 @@ export default function PracticePage() {
       setSuggestions(data.questions);
       localStorage.setItem(
         GOAL_KEY,
-        JSON.stringify({ rawGoal, context, goal: context, suggestions: data.questions }),
+        JSON.stringify({
+          rawGoal,
+          context,
+          topicLabel,
+          greeting,
+          goal: context,
+          suggestions: data.questions,
+        }),
       );
       setStatus(`${data.questions.length} questions suggested. Pick one to answer.`);
     } catch (e) {
@@ -376,6 +387,12 @@ export default function PracticePage() {
   }
 
   const hasQuestion = question.trim().length > 0;
+  const fallbackSummary = (context || rawGoal)
+    .replace(/^(preparing for|you are preparing for|the candidate is preparing for)\s+/i, "")
+    .replace(/\.+$/, "")
+    .trim();
+  const displayGreeting =
+    greeting || `You are preparing for ${fallbackSummary}. Let’s get ready.`;
   const locked = recording || loading;
   const [tone, label] = result ? grade(result.score) : [];
   const previousBest = result
@@ -387,7 +404,7 @@ export default function PracticePage() {
       ? "Previous attempt"
       : "Result";
 
-  if (access !== "open" || !contextReady) {
+  if (access !== "open" || !ready) {
     return (
       <main id="main-content" tabIndex={-1} className="page">
         <TopBar mode="single" />
@@ -413,33 +430,29 @@ export default function PracticePage() {
       />
 
       <header className="header">
-        <div className="benefit-pill" aria-hidden="true">
-          <span className="benefit-item"><span className="benefit-dot" />Context ready</span>
-          <span className="benefit-item"><span className="benefit-dot" />Spoken answer</span>
-          <span className="benefit-item"><span className="benefit-dot" />Honest AI feedback</span>
-        </div>
         <h1 translate="no">
           Answer <span>Practice.</span>
         </h1>
-        <p>Type your own question or generate suggestions from your context, then speak your answer out loud.</p>
-      </header>
-
-      <section className="card" aria-labelledby="ctx-title">
-        <div className="history-head">
-          <h2 id="ctx-title">Your preparation context</h2>
+        <p>{displayGreeting}</p>
+        <div className="topic-bar">
+          {topicLabel && (
+            <span className="topic-highlight">
+              <span className="benefit-dot" aria-hidden="true" />
+              {topicLabel}
+            </span>
+          )}
           <Link href="/" className="btn small">
-            Change details
+            Start on a new topic
           </Link>
         </div>
-        <p className="context-copy">{context}</p>
-      </section>
+      </header>
 
       <section className="card" aria-labelledby="q-title">
         <h2 id="q-title">
-          <label htmlFor="q">Question</label>
+          <label htmlFor="q">Your question</label>
         </h2>
         <p className="hint" id="q-hint">
-          Type the question you want to practise out loud, or generate suggestions below.
+          Write the question you want to practise, then press Start recording.
         </p>
         <textarea
           id="q"
@@ -453,31 +466,46 @@ export default function PracticePage() {
           placeholder="e.g. Explain the difference between a class and an object…"
         />
 
-        <div className="section suggest-prompt">
-          <p className="suggest-ask">
-            Do you want us to generate some suggested questions based on your provided details?
+        <div className="row status-spaced">
+          <button
+            type="button"
+            ref={startBtn}
+            className="btn primary"
+            onClick={() => setDialog("confirm-record")}
+            disabled={!hasQuestion || locked}
+          >
+            {Icon.mic}Start recording
+          </button>
+          <p className="meta">
+            {hasQuestion ? `Speak for more than ${MIN_SECONDS}s (up to 2 min).` : "Type or pick a question first."}
           </p>
-          <div className="row">
+        </div>
+
+        <div className="section suggest-prompt">
+          <div className="suggest-row">
+            <p className="suggest-ask">
+              Want us to suggest a few questions for this?
+            </p>
             <button
               type="button"
-              className="btn"
+              className="btn small"
               onClick={generateSuggestions}
               disabled={suggesting || locked}
             >
               {suggesting
-                ? "Generating questions…"
+                ? "Generating…"
                 : suggestions.length > 0
-                  ? "Generate new suggestions"
-                  : "Generate suggested questions"}
+                  ? "Suggest new questions"
+                  : "Suggest questions"}
             </button>
           </div>
           {suggestError && (
-            <p className="status warn status-spaced" role="alert">
+            <p className="status warn" role="alert">
               {suggestError}
             </p>
           )}
           {suggestions.length > 0 && (
-            <ul className="suggestions status-spaced">
+            <ul className="suggestions">
               {suggestions.map((q) => (
                 <li key={q}>
                   <button
@@ -492,26 +520,6 @@ export default function PracticePage() {
               ))}
             </ul>
           )}
-        </div>
-      </section>
-
-      <section className="card" aria-labelledby="a-title">
-        <h2 id="a-title">Your answer</h2>
-        <div className="row">
-          <button
-            type="button"
-            ref={startBtn}
-            className="btn primary"
-            onClick={() => setDialog("confirm-record")}
-            disabled={!hasQuestion || locked}
-          >
-            {Icon.mic}Start recording
-          </button>
-          <p className="meta">
-            {hasQuestion
-              ? `Opens full screen. Speak for more than ${MIN_SECONDS}s (up to 2 minutes); stopping submits automatically.`
-              : "Type or pick a question first."}
-          </p>
         </div>
       </section>
 
@@ -626,7 +634,7 @@ export default function PracticePage() {
 
       <RecordingFullscreen
         open={recording}
-        topic={context}
+        topic={rawGoal || context}
         question={question}
         elapsed={elapsed}
         quiet={quiet}
@@ -662,7 +670,7 @@ export default function PracticePage() {
       <ConfirmDialog
         open={dialog === "sign-out"}
         title="Sign out on this browser?"
-        message="This forgets your access code and clears your saved goal and practice history here so the next person starts fresh."
+        message="This forgets your access code and clears your saved topic and practice history here so the next person starts fresh."
         confirmLabel="Sign out"
         cancelLabel="Stay signed in"
         onConfirm={performSignOut}

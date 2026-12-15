@@ -7,9 +7,11 @@ const CONTEXT_MODEL = process.env.NVIDIA_SCORE_MODEL || "nvidia/nemotron-3-ultra
 
 const PROMPT = `You help people prepare for spoken interviews and meetings.
 The user will give rough notes about what they are preparing for, which may contain spelling mistakes, broken grammar, shorthand, or unclear phrasing.
-Rewrite their input into a clear, well-worded preparation context in 1 to 3 concise sentences so it can be used to generate relevant questions and score their answers accurately.
-Preserve every specific role, experience level, technology, domain, and goal the user mentioned, without inventing details they did not provide.
-Reply with ONLY JSON: {"context": "..."}`;
+Return:
+1. "context": a clear, accurate 1 to 2 sentence summary for question generation and answer scoring, keeping every role, experience level, skill, and goal mentioned without inventing details.
+2. "topicLabel": a concise 2 to 6 word highlight label (for example ".NET Developer · Web API & SQL" or "Product Manager Interview").
+3. "greeting": one warm, professional, natural sentence welcoming the user to prepare for this topic and ending with a short closer like "Let's get ready." Do not use quotation marks or em dashes.
+Reply with ONLY JSON: {"context": "...", "topicLabel": "...", "greeting": "..."}`;
 
 export async function POST(req) {
   const blocked = denied(req);
@@ -35,11 +37,13 @@ export async function POST(req) {
     const parsed = parseJson(reply);
     const context = typeof parsed?.context === "string" ? parsed.context.trim() : "";
     if (!context) throw new Error(`Could not parse context reply: ${reply}`);
-    return Response.json({ context });
+    const topicLabel = typeof parsed?.topicLabel === "string" ? parsed.topicLabel.trim() : "";
+    const greeting = typeof parsed?.greeting === "string" ? parsed.greeting.replace(/["“”]/g, "").trim() : "";
+    return Response.json({ context, topicLabel, greeting });
   } catch (e) {
     console.error("[context]", e);
     return Response.json(
-      { error: "Couldn’t prepare your context right now. Check your connection and try again." },
+      { error: "Couldn’t prepare your practice room right now. Check your connection and try again." },
       { status: 502 },
     );
   }

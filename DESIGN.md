@@ -136,7 +136,7 @@ components:
   card:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.card}"
-    padding: "28px"
+    padding: "24px"
   textarea:
     backgroundColor: "{colors.input-bg}"
     textColor: "{colors.ink-white}"

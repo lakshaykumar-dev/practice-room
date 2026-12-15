@@ -18,7 +18,7 @@ export default function Home() {
   const [codeRequired, setCodeRequired] = useState(false);
 
   const [goal, setGoal] = useState("");
-  const [savedContext, setSavedContext] = useState("");
+  const [hasSavedTopic, setHasSavedTopic] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -29,7 +29,7 @@ export default function Home() {
       const saved = JSON.parse(localStorage.getItem(GOAL_KEY));
       if (saved) {
         setGoal(saved.rawGoal ?? saved.context ?? saved.goal ?? "");
-        setSavedContext((saved.context ?? saved.goal ?? "").trim());
+        setHasSavedTopic(!!(saved.context ?? saved.goal ?? "").trim());
       }
     } catch {
       localStorage.removeItem(GOAL_KEY);
@@ -73,7 +73,7 @@ export default function Home() {
     setGoal(raw);
     setPreparing(true);
     setError("");
-    setStatus("Refining your preparation context…");
+    setStatus("Getting your practice room ready…");
 
     try {
       const res = await fetch("/api/context", {
@@ -87,7 +87,7 @@ export default function Home() {
         return;
       }
       if (!res.ok || !data?.context) {
-        throw new Error(data?.error ?? "Couldn’t prepare your context right now. Please try again.");
+        throw new Error(data?.error ?? "Couldn’t get your practice room ready right now. Please try again.");
       }
 
       localStorage.setItem(
@@ -95,11 +95,13 @@ export default function Home() {
         JSON.stringify({
           rawGoal: raw,
           context: data.context,
+          topicLabel: data.topicLabel ?? "",
+          greeting: data.greeting ?? "",
           goal: data.context,
           suggestions: [],
         }),
       );
-      setStatus("Context ready. Opening practice page…");
+      setStatus("Ready. Opening practice room…");
       router.push("/practice");
     } catch (e) {
       setError(e.message);
@@ -142,10 +144,7 @@ export default function Home() {
         <h1 translate="no">
           Practice <span>Room.</span>
         </h1>
-        <p>
-          Tell us what you’re preparing for in your own words. We’ll turn it into clear context, then move you to the
-          practice room to answer questions out loud.
-        </p>
+        <p>Tell us what you’re preparing for in your own words, then practise speaking your answers out loud.</p>
       </header>
 
       <section className="card" aria-labelledby="g-title">
@@ -153,8 +152,7 @@ export default function Home() {
           <label htmlFor="goal">What are you preparing for?</label>
         </h2>
         <p className="hint" id="g-hint">
-          Write freely—short notes or rough grammar are fine. AI will shape this into clear context for your questions
-          and scoring.
+          Short notes or rough grammar are fine.
         </p>
         <form
           onSubmit={(e) => {
@@ -176,11 +174,11 @@ export default function Home() {
           />
           <div className="row status-spaced">
             <button className="btn primary" type="submit" disabled={!goal.trim() || preparing}>
-              {preparing ? "Preparing context…" : "Continue to practice"}
+              {preparing ? "Preparing…" : "Continue to practice"}
             </button>
-            {savedContext && !preparing && (
+            {hasSavedTopic && !preparing && (
               <Link href="/practice" className="btn">
-                Use saved context
+                Continue with last topic
               </Link>
             )}
           </div>
@@ -213,21 +211,14 @@ export default function Home() {
       {preparing && (
         <section className="card loading" aria-busy="true">
           <div className="spinner" aria-hidden="true" />
-          <p>Refining your preparation context with AI…</p>
-        </section>
-      )}
-
-      {savedContext && !preparing && (
-        <section className="card" aria-labelledby="saved-ctx-title">
-          <h2 id="saved-ctx-title">Saved context</h2>
-          <p className="context-copy">{savedContext}</p>
+          <p>Getting your practice room ready…</p>
         </section>
       )}
 
       <ConfirmDialog
         open={dialog === "sign-out"}
         title="Sign out on this browser?"
-        message="This forgets your access code and clears your saved context and practice history here so the next person starts fresh."
+        message="This forgets your access code and clears your saved topic and practice history here so the next person starts fresh."
         confirmLabel="Sign out"
         cancelLabel="Stay signed in"
         onConfirm={performSignOut}
