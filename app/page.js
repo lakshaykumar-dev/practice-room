@@ -9,7 +9,9 @@ import {
   EXAMPLE_GOALS,
   GOAL_KEY,
   HISTORY_KEY,
+  REQUEST_TIMEOUT_MS,
   accessHeader,
+  requestError,
 } from "@/lib/practice";
 
 export default function Home() {
@@ -78,6 +80,7 @@ export default function Home() {
     try {
       const res = await fetch("/api/context", {
         method: "POST",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: { "Content-Type": "application/json", ...accessHeader() },
         body: JSON.stringify({ goal: raw }),
       });
@@ -104,7 +107,7 @@ export default function Home() {
       setStatus("Ready. Opening practice room…");
       router.push("/practice");
     } catch (e) {
-      setError(e.message);
+      setError(requestError(e));
       setStatus("");
       setPreparing(false);
     }

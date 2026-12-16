@@ -12,6 +12,10 @@ import {
   HISTORY_KEY,
   HISTORY_LIMIT,
   Icon,
+  REQUEST_TIMEOUT_MS,
+  cleanHistory,
+  requestError,
+  saveJson,
   MAX_SECONDS,
   MIN_SECONDS,
   SILENCE_MS,
@@ -67,7 +71,7 @@ export default function PracticePage() {
 
   useEffect(() => {
     try {
-      setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY)) ?? []);
+      setHistory(cleanHistory(JSON.parse(localStorage.getItem(HISTORY_KEY))));
     } catch {
       localStorage.removeItem(HISTORY_KEY);
     }
@@ -154,7 +158,7 @@ export default function PracticePage() {
 
   function performClearHistory() {
     setHistory([]);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify([]));
+    saveJson(HISTORY_KEY, []);
     setDialog(null);
   }
 
@@ -175,6 +179,7 @@ export default function PracticePage() {
     try {
       const res = await fetch("/api/questions", {
         method: "POST",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: { "Content-Type": "application/json", ...accessHeader() },
         body: JSON.stringify({ goal: context }),
       });
@@ -187,20 +192,17 @@ export default function PracticePage() {
         throw new Error(data?.error ?? "Couldn’t suggest questions right now. Try again, or type your own above.");
       }
       setSuggestions(data.questions);
-      localStorage.setItem(
-        GOAL_KEY,
-        JSON.stringify({
-          rawGoal,
-          context,
-          topicLabel,
-          greeting,
-          goal: context,
-          suggestions: data.questions,
-        }),
-      );
+      saveJson(GOAL_KEY, {
+        rawGoal,
+        context,
+        topicLabel,
+        greeting,
+        goal: context,
+        suggestions: data.questions,
+      });
       setStatus(`${data.questions.length} questions suggested. Pick one to answer.`);
     } catch (e) {
-      setSuggestError(e.message);
+      setSuggestError(requestError(e));
       setStatus("");
     } finally {
       setSuggesting(false);
@@ -236,7 +238,7 @@ export default function PracticePage() {
         method: "POST",
         body: form,
         headers: accessHeader(),
-        signal: abort.current.signal,
+        signal: AbortSignal.any([abort.current.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
       });
       const data = await res.json().catch(() => null);
       if (data?.needsCode) {
@@ -250,7 +252,7 @@ export default function PracticePage() {
       setResult(attempt);
       setHistory((prev) => {
         const next = [attempt, ...prev].slice(0, HISTORY_LIMIT);
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+        saveJson(HISTORY_KEY, next);
         return next;
       });
       setStatus(`Scored ${data.score} out of 10.`);
@@ -258,7 +260,7 @@ export default function PracticePage() {
       if (e.name === "AbortError") {
         setStatus("Scoring cancelled.");
       } else {
-        setError(e.message);
+        setError(requestError(e));
         setStatus("");
       }
     } finally {
@@ -290,58 +292,66 @@ export default function PracticePage() {
     const activeQuestion = question;
     const activeContext = context;
 
-    const ac = new AudioContext();
-    audioCtx.current = ac;
-    const analyser = ac.createAnalyser();
-    analyser.fftSize = 512;
-    ac.createMediaStreamSource(stream).connect(analyser);
-    const buf = new Uint8Array(analyser.fftSize);
-    let lastSound = performance.now();
-    let isQuiet = false;
-    const draw = () => {
-      analyser.getByteTimeDomainData(buf);
-      const rms = Math.sqrt(buf.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / buf.length);
-      if (meter.current) meter.current.style.transform = `scaleX(${Math.min(1, rms * 4)})`;
-      const now = performance.now();
-      if (rms > 0.01) lastSound = now;
-      const q = now - lastSound > SILENCE_MS;
-      if (q !== isQuiet) {
-        isQuiet = q;
-        setQuiet(q);
-      }
-      rafRef.current = requestAnimationFrame(draw);
-    };
-    draw();
+    // If the browser can't set up audio capture, release the mic and leave full screen instead of hanging there.
+    try {
+      const ac = new AudioContext();
+      audioCtx.current = ac;
+      const analyser = ac.createAnalyser();
+      analyser.fftSize = 512;
+      ac.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      let lastSound = performance.now();
+      let isQuiet = false;
+      const draw = () => {
+        analyser.getByteTimeDomainData(buf);
+        const rms = Math.sqrt(buf.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / buf.length);
+        if (meter.current) meter.current.style.transform = `scaleX(${Math.min(1, rms * 4)})`;
+        const now = performance.now();
+        if (rms > 0.01) lastSound = now;
+        const q = now - lastSound > SILENCE_MS;
+        if (q !== isQuiet) {
+          isQuiet = q;
+          setQuiet(q);
+        }
+        rafRef.current = requestAnimationFrame(draw);
+      };
+      draw();
 
-    const rec = new MediaRecorder(stream);
-    const chunks = [];
-    rec.ondataavailable = (e) => chunks.push(e.data);
-    rec.onstop = async () => {
-      cancelAnimationFrame(rafRef.current);
-      if (ac.state !== "closed") ac.close().catch(() => {});
-      stream.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      try {
-        const wav = await toWav(new Blob(chunks, { type: rec.mimeType }));
-        if (wav.seconds <= MIN_SECONDS) {
+      const rec = new MediaRecorder(stream);
+      const chunks = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      rec.onstop = async () => {
+        cancelAnimationFrame(rafRef.current);
+        if (ac.state !== "closed") ac.close().catch(() => {});
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        try {
+          const wav = await toWav(new Blob(chunks, { type: rec.mimeType }));
+          if (wav.seconds <= MIN_SECONDS) {
+            setLoading(false);
+            setLoadingText("");
+            setError(
+              `Your recording was too short (${Math.max(1, Math.floor(wav.seconds))}s). Speak for more than ${MIN_SECONDS} seconds so we can score it.`,
+            );
+            setStatus(`Recording was too short. Speak for more than ${MIN_SECONDS} seconds.`);
+            return;
+          }
+          await submitAudio(wav.blob, activeQuestion, activeContext);
+        } catch {
           setLoading(false);
           setLoadingText("");
-          setError(
-            `Your recording was too short (${Math.max(1, Math.floor(wav.seconds))}s). Speak for more than ${MIN_SECONDS} seconds so we can score it.`,
-          );
-          setStatus(`Recording was too short. Speak for more than ${MIN_SECONDS} seconds.`);
-          return;
+          setError("The recording couldn’t be processed. Please record again.");
         }
-        await submitAudio(wav.blob, activeQuestion, activeContext);
-      } catch {
-        setLoading(false);
-        setLoadingText("");
-        setError("The recording couldn’t be processed. Please record again.");
-      }
-    };
+      };
 
-    media.current = rec;
-    rec.start();
+      media.current = rec;
+      rec.start();
+    } catch {
+      cleanupMedia();
+      exitFullscreen();
+      setSession(false);
+      return setError("Recording couldn’t start in this browser. Try Chrome or Edge, then press Start recording again.");
+    }
     setRecording(true);
     setStatus("Recording started.");
 
@@ -407,6 +417,7 @@ export default function PracticePage() {
     try {
       const res = await fetch("/api/next-question", {
         method: "POST",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: { "Content-Type": "application/json", ...accessHeader() },
         body: JSON.stringify({ goal: context, attempts: history.filter((a) => a.goal === context).slice(0, 6) }),
       });
@@ -421,7 +432,7 @@ export default function PracticePage() {
       setNextReason(data.reason ?? "");
       setStatus("Next question ready. Start recording when you’re ready.");
     } catch (e) {
-      setError(e.message);
+      setError(requestError(e));
       setStatus("");
     } finally {
       setNexting(false);

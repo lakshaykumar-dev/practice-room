@@ -1,4 +1,4 @@
-import { chat, missingApiKey, parseJson } from "@/lib/nvidia";
+import { chat, missingApiKey, parseJson, str } from "@/lib/nvidia";
 import { denied } from "@/lib/access";
 
 export const maxDuration = 60;
@@ -19,27 +19,34 @@ export async function POST(req) {
   const noKey = missingApiKey();
   if (noKey) return noKey;
 
-  const { goal } = await req.json().catch(() => ({}));
+  const { goal } = (await req.json().catch(() => null)) ?? {};
   const raw = typeof goal === "string" ? goal.trim().slice(0, 600) : "";
   if (!raw) {
     return Response.json({ error: "Tell us what you’re preparing for first." }, { status: 400 });
   }
 
   try {
-    const reply = await chat(
+    const result = await chat(
       CONTEXT_MODEL,
       [
         { role: "system", content: PROMPT },
         { role: "user", content: `Raw preparation notes: ${raw}` },
       ],
       512,
+      {
+        parse: (reply) => {
+          const parsed = parseJson(reply);
+          const context = str(parsed?.context, 1000);
+          if (!context) return null;
+          return {
+            context,
+            topicLabel: str(parsed.topicLabel, 80),
+            greeting: str(parsed.greeting, 300).replace(/["“”]/g, ""),
+          };
+        },
+      },
     );
-    const parsed = parseJson(reply);
-    const context = typeof parsed?.context === "string" ? parsed.context.trim() : "";
-    if (!context) throw new Error(`Could not parse context reply: ${reply}`);
-    const topicLabel = typeof parsed?.topicLabel === "string" ? parsed.topicLabel.trim() : "";
-    const greeting = typeof parsed?.greeting === "string" ? parsed.greeting.replace(/["“”]/g, "").trim() : "";
-    return Response.json({ context, topicLabel, greeting });
+    return Response.json(result);
   } catch (e) {
     console.error("[context]", e);
     return Response.json(
