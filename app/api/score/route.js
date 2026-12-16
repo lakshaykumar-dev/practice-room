@@ -26,6 +26,13 @@ function toResult(reply) {
   };
 }
 
+// On a silent recording the audio model tends to echo the question it was given as context.
+const words = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function noSpeech(transcript, question) {
+  const t = words(transcript || "");
+  return !t || t.includes("no speech") || words(question).includes(t);
+}
+
 export async function POST(req) {
   const deadline = Date.now() + ROUTE_BUDGET_MS; // shared by both model calls
   const blocked = denied(req);
@@ -50,11 +57,11 @@ export async function POST(req) {
     const transcript = await chat(TRANSCRIBE_MODEL, [{
       role: "user",
       content: [
-        { type: "text", text: `${context}They are answering this question: "${question}". Transcribe the audio verbatim, using the correct terms for that topic. Output only the transcript.` },
+        { type: "text", text: `${context}They are answering this question: "${question}". Transcribe the audio verbatim, using the correct terms for that topic. Output only the transcript. If nobody speaks, output exactly NO_SPEECH and never write the question itself.` },
         { type: "input_audio", input_audio: { data: b64, format: "wav" } },
       ],
     }], 2048, { parse: (t) => t, deadline });
-    if (!transcript) return Response.json({ error: "No speech was heard in the recording. Check your microphone and record again." }, { status: 422 });
+    if (noSpeech(transcript, question)) return Response.json({ error: "No speech was heard in the recording. Check your microphone and record again." }, { status: 422 });
 
     // 2. Large reasoning model scores it and writes a model answer.
     const result = await chat(SCORE_MODEL, [
