@@ -193,13 +193,13 @@ A dark, high-contrast recording booth inspired by PurePin's crisp obsidian-and-c
 - **Display** (800, clamp(2.5rem, 6vw, 3.75rem), 1, -0.04em): page hero `<h1>`.
 - **Score** (800, 3.5rem, 1, tabular): result score reveal.
 - **Timer** (800, 1.5rem, 1.2, tabular): countdown digits inside the ring.
-- **Title** (700, 1.25rem, 1.3): card headings (`1.45rem` for active mock-interview questions).
+- **Title** (700, 1.25rem, 1.3): card headings (`1.45rem` for the question in full-screen recording).
 - **Body** (400, 1rem, 1.55, max 68ch): feedback, tips, transcript, and author note (`max 66ch`).
 - **Label** (500, 0.875rem): hints, meta lines, dates, and pill controls.
 
 ## Layout
 
-Single column, max `860px` (`24px` side padding; `16px` on `<= 640px`). Top navigation bar (`topbar`) separates brand mark and mode links (`Single question` / `Mock interview`). Cards stack with `18px` gaps; sections inside a card divide with `1px` hairlines and `18px` spacing.
+Single column, max `860px` (`24px` side padding; `16px` on `<= 640px`). Top navigation bar (`topbar`) holds the brand mark and, when an access code is in use, Sign out. Cards stack with `18px` gaps; sections inside a card divide with `1px` hairlines and `18px` spacing.
 
 ## Elevation & Depth
 

@@ -6,14 +6,14 @@ export default function RecordingFullscreen({
   open,
   topic,
   question,
-  stepIndex,
-  totalSteps,
   elapsed,
   quiet,
   meterRef,
   stopBtnRef,
   onStop,
   onFullscreenExit,
+  children, // when given, shown instead of the recorder (e.g. scoring / result after Stop)
+  wide = false, // children lay out the whole screen themselves (two-column result), question card included
 }) {
   const titleId = useId();
 
@@ -21,7 +21,7 @@ export default function RecordingFullscreen({
     if (!open) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    stopBtnRef.current?.focus();
+    stopBtnRef?.current?.focus();
 
     let wasFullscreen = !!document.fullscreenElement;
     const handleFullscreenChange = () => {
@@ -49,45 +49,23 @@ export default function RecordingFullscreen({
       className="recording-fullscreen"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={titleId}
+      aria-labelledby={wide ? undefined : titleId}
+      aria-label={wide ? question : undefined}
     >
-      <div className="recording-fullscreen-inner">
-        <div className="card">
-          {totalSteps > 0 && (
-            <>
-              <div className="interview-top">
-                <div>
-                  <p className="interview-progress">
-                    Question {stepIndex + 1} of {totalSteps}
-                  </p>
-                  {topic && <p className="meta">{topic}</p>}
-                </div>
-              </div>
-              <div className="step-bars" aria-hidden="true">
-                {Array.from({ length: totalSteps }, (_, idx) => (
-                  <span
-                    key={idx}
-                    className={
-                      idx < stepIndex ? "step-bar done" : idx === stepIndex ? "step-bar active" : "step-bar"
-                    }
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          {!totalSteps && topic && <p className="interview-progress">{topic}</p>}
+      <div className={wide ? "recording-fullscreen-inner wide" : "recording-fullscreen-inner"}>
+        {!wide && <div className="card">
+          {topic && <p className="interview-progress">{topic}</p>}
 
           <h2 id={titleId} className="interview-question">
             {question}
           </h2>
-          <p className="hint tight">
+          {!children && <p className="hint tight">
             Speak your answer out loud (more than {MIN_SECONDS} seconds, up to 2 minutes). Exiting full screen stops
             recording with no answer saved.
-          </p>
-        </div>
+          </p>}
+        </div>}
 
-        <div className="card">
+        {children ?? <div className="card">
           <div className="recorder">
             <div className="timer" role="timer" aria-label={`${fmt(Math.ceil(remaining))} left`}>
               <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -121,13 +99,13 @@ export default function RecordingFullscreen({
                 </p>
               )}
               <div className="row">
-                <button type="button" ref={stopBtnRef} className="btn primary" onClick={onStop}>
+                <button type="button" ref={stopBtnRef} className="btn primary" autoFocus onClick={onStop}>
                   {Icon.stop}Stop recording
                 </button>
               </div>
             </div>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

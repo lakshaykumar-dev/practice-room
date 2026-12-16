@@ -48,6 +48,9 @@ export default function PracticePage() {
   const [status, setStatus] = useState("");
   const [history, setHistory] = useState([]);
   const [dialog, setDialog] = useState(null); // clear-history | sign-out | confirm-record | null
+  const [session, setSession] = useState(false); // full-screen practice loop: record -> score -> next question
+  const [nexting, setNexting] = useState(false);
+  const [nextReason, setNextReason] = useState("");
 
   const media = useRef(null);
   const tick = useRef(null);
@@ -60,6 +63,7 @@ export default function PracticePage() {
   const startBtn = useRef(null);
   const stopBtn = useRef(null);
   const resultHeading = useRef(null);
+  const overlayAction = useRef(null);
 
   useEffect(() => {
     try {
@@ -111,6 +115,13 @@ export default function PracticePage() {
     h.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
     h.focus({ preventScroll: true });
   }, [result]);
+
+  // Each new full-screen panel (scoring, result, next question) starts at the top with focus on its main button.
+  useEffect(() => {
+    if (!session || recording) return;
+    document.querySelector(".recording-fullscreen")?.scrollTo(0, 0);
+    overlayAction.current?.focus({ preventScroll: true });
+  }, [session, recording, loading, nexting, result, question]);
 
   useEffect(() => {
     if (!recording && !loading) return;
@@ -259,14 +270,17 @@ export default function PracticePage() {
   async function start() {
     stoppingRef.current = false;
     setError("");
+    setResult(null);
     setElapsed(0);
     setQuiet(false);
+    setSession(true);
     enterFullscreen();
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       exitFullscreen();
+      setSession(false);
       return setError(
         "Microphone access was blocked. Allow it from the icon in the address bar, then press Start recording again.",
       );
@@ -342,7 +356,6 @@ export default function PracticePage() {
   function stop() {
     stoppingRef.current = true;
     clearInterval(tick.current);
-    exitFullscreen();
     setRecording(false);
     setQuiet(false);
     setLoading(true);
@@ -370,6 +383,7 @@ export default function PracticePage() {
     }
     audioCtx.current = null;
     setRecording(false);
+    setSession(false);
     setQuiet(false);
     setElapsed(0);
     setLoading(false);
@@ -377,6 +391,42 @@ export default function PracticePage() {
     setError("Recording stopped because you exited full-screen mode. No answer was saved.");
     setStatus("Recording stopped with no answer because full-screen mode was exited.");
   }, []);
+
+  function closeSession() {
+    abort.current?.abort();
+    setSession(false);
+    setNextReason("");
+    exitFullscreen();
+  }
+
+  // Ask the model for the next question based on recent attempts on this topic (question, answer, score, feedback).
+  async function practiceNext() {
+    setNexting(true);
+    setError("");
+    setStatus("Picking your next question…");
+    try {
+      const res = await fetch("/api/next-question", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...accessHeader() },
+        body: JSON.stringify({ goal: context, attempts: history.filter((a) => a.goal === context).slice(0, 6) }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.needsCode) {
+        router.replace("/auth?next=/practice");
+        return;
+      }
+      if (!res.ok || !data?.question) throw new Error(data?.error ?? "Couldn’t pick the next question right now. Try again.");
+      setResult(null);
+      setQuestion(data.question);
+      setNextReason(data.reason ?? "");
+      setStatus("Next question ready. Start recording when you’re ready.");
+    } catch (e) {
+      setError(e.message);
+      setStatus("");
+    } finally {
+      setNexting(false);
+    }
+  }
 
   function reset() {
     setQuestion("");
@@ -403,6 +453,143 @@ export default function PracticePage() {
     : loading
       ? "Previous attempt"
       : "Result";
+
+  const resultBody = (r) => (
+    <>
+          <div className="score">
+            <span className="score-num">
+              <CountUp key={r.id} to={r.score} duration={0.7} easing="expo" trigger="load" />
+              <small> / 10</small>
+            </span>
+            <span className="verdict">{label}</span>
+          </div>
+          <p className="meta">
+            Scored on correctness, completeness and clarity.
+            {previousBest >= 0 && ` Your previous best on this question: ${previousBest} / 10.`}
+          </p>
+
+          <div className="section">
+            <h3>Feedback</h3>
+            <p>{r.feedback}</p>
+          </div>
+
+          {r.improvements?.length > 0 && (
+            <div className="section">
+              <h3>How to improve</h3>
+              <ul>
+                {r.improvements.map((tip, i) => (
+                  <li key={i}>{tip}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="section">
+            <h3>What you said</h3>
+            <p className="transcript">{r.transcript}</p>
+          </div>
+
+          {r.modelAnswer && (
+            <div className="section">
+              <details>
+                <summary>Show model answer</summary>
+                <p>{r.modelAnswer}</p>
+              </details>
+            </div>
+          )}
+    </>
+  );
+
+  let overlayPanel = null;
+  const overlayWide = session && !recording && !!result && !loading && !nexting;
+  if (session && !recording) {
+    const busy = loading || nexting;
+    const actions = (
+      <>
+        {result && !busy && (
+          <button type="button" ref={overlayAction} className="btn primary" onClick={practiceNext}>
+            {Icon.send}Practice next question
+          </button>
+        )}
+        {!result && !busy && question.trim() && (
+          <button type="button" ref={overlayAction} className="btn primary" onClick={start}>
+            {Icon.mic}{error ? "Record again" : "Start recording"}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={closeSession}>
+          {busy ? "Cancel" : "Close"}
+        </button>
+      </>
+    );
+
+    overlayPanel = overlayWide ? (
+      // Laptop: verdict on the left, coaching on the right, no page scroll. Small screens stack.
+      <div className="result-split" aria-live="polite">
+        <section className={`card result-main ${tone}`}>
+          {(rawGoal || context) && <p className="interview-progress">{rawGoal || context}</p>}
+          <h2 className="interview-question">{result.question}</h2>
+          <div className="section">
+            <div className="score">
+              <span className="score-num">
+                <CountUp key={result.id} to={result.score} duration={0.7} easing="expo" trigger="load" />
+                <small> / 10</small>
+              </span>
+              <span className="verdict">{label}</span>
+            </div>
+            <p className="meta">
+              Scored on correctness, completeness and clarity.
+              {previousBest >= 0 && ` Previous best on this question: ${previousBest} / 10.`}
+            </p>
+          </div>
+          <div className="section">
+            <h3>Feedback</h3>
+            <p>{result.feedback}</p>
+          </div>
+        </section>
+
+        <section className="card result-side">
+          {result.improvements?.length > 0 && (
+            <>
+              <h3>How to improve</h3>
+              <ul className="tips">
+                {result.improvements.map((tip, i) => (
+                  <li key={i}>{tip}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <details className="overlay-details">
+            <summary>What you said</summary>
+            <p className="transcript">{result.transcript}</p>
+          </details>
+          {result.modelAnswer && (
+            <details className="overlay-details">
+              <summary>Model answer</summary>
+              <p>{result.modelAnswer}</p>
+            </details>
+          )}
+        </section>
+
+        <div className="result-actions">{actions}</div>
+      </div>
+    ) : (
+      <div className="card" aria-live="polite">
+        {busy && (
+          <div className="loading" aria-busy="true">
+            <div className="spinner" aria-hidden="true" />
+            <p>{nexting ? "Picking your next question from how you’ve answered so far…" : loadingText || "Transcribing and scoring your answer…"}</p>
+          </div>
+        )}
+        {error && !busy && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+        {!busy && !error && nextReason && <p className="meta">{nextReason}</p>}
+        <div className="row status-spaced">{actions}</div>
+      </div>
+    );
+  }
 
   if (access !== "open" || !ready) {
     return (
@@ -548,47 +735,7 @@ export default function PracticePage() {
             {result.past && <p className="meta">{result.question}</p>}
           </div>
 
-          <div className="score">
-            <span className="score-num">
-              <CountUp key={result.id} to={result.score} duration={0.7} easing="expo" trigger="load" />
-              <small> / 10</small>
-            </span>
-            <span className="verdict">{label}</span>
-          </div>
-          <p className="meta">
-            Scored on correctness, completeness and clarity.
-            {previousBest >= 0 && ` Your previous best on this question: ${previousBest} / 10.`}
-          </p>
-
-          <div className="section">
-            <h3>Feedback</h3>
-            <p>{result.feedback}</p>
-          </div>
-
-          {result.improvements?.length > 0 && (
-            <div className="section">
-              <h3>How to improve</h3>
-              <ul>
-                {result.improvements.map((tip, i) => (
-                  <li key={i}>{tip}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="section">
-            <h3>What you said</h3>
-            <p className="transcript">{result.transcript}</p>
-          </div>
-
-          {result.modelAnswer && (
-            <div className="section">
-              <details>
-                <summary>Show model answer</summary>
-                <p>{result.modelAnswer}</p>
-              </details>
-            </div>
-          )}
+          {resultBody(result)}
 
           {!recording && !loading && (
             <div className="section row">
@@ -633,7 +780,7 @@ export default function PracticePage() {
       )}
 
       <RecordingFullscreen
-        open={recording}
+        open={recording || session}
         topic={rawGoal || context}
         question={question}
         elapsed={elapsed}
@@ -642,7 +789,10 @@ export default function PracticePage() {
         stopBtnRef={stopBtn}
         onStop={stop}
         onFullscreenExit={abortOnFullscreenExit}
-      />
+        wide={overlayWide}
+      >
+        {overlayPanel}
+      </RecordingFullscreen>
 
       <ConfirmDialog
         open={dialog === "confirm-record"}
