@@ -36,14 +36,8 @@ export default function RootLayout({ children }) {
               <div className="author-bubble">
                 <p className="author-name">Lakshay Kumar</p>
                 <p>
-                  Hi there. I am Lakshay, a senior full stack developer at smartData Enterprises in Nagpur. I built
-                  Practice Room so anyone can rehearse interview answers out loud and get honest, specific feedback,
-                  the kind I look for when I interview candidates myself.
-                </p>
-                <p>
-                  For over 3 years I have built healthcare web apps with .NET Core, Angular, React and SQL Server. I lead
-                  small teams, review code, mentor juniors and take part in hiring interviews at my company. In 2024
-                  smartData gave me its Best Engineer award for my work on Microsoft technologies.
+                  Hi there. I am Lakshay, a full stack developer. I built Practice Room so anyone can rehearse interview
+                  answers out loud and get honest, specific feedback.
                 </p>
                 <p>This site is free, with no login and no ads.</p>
                 <p>Thanks for stopping by. If it helps you, I would love to hear about it.</p>
